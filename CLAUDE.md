@@ -210,7 +210,8 @@ Botón opcional en la pantalla de login al lado del tradicional por mail. Si las
 **Producción (desde el 18/11/2026): Coolify, con SQLite.** Lo de la VM de abajo quedó como historia.
 
 - App `techasset` en https://coolify.becode.com.ar (uuid `gf1ozexolaookol4pag0njp7`), dominios `techasset.bauhub.online` y `techasset-nuevo.becode.com.ar`. Build por `Dockerfile`, healthcheck `/api/health`.
-- Rama desplegada: **`pedidos-noviembre`**, con **auto-deploy**: pushear a esa rama ya es deployar. No pushear ahí sin el OK del dueño.
+- Rama desplegada: **`pedidos-noviembre`**. Coolify tiene el auto-deploy prendido, pero el push **no** lo dispara (no le llega el webhook de GitHub): después de pushear hay que lanzar el deploy con `POST /api/v1/deploy` `{"uuid":"gf1ozexolaookol4pag0njp7"}` (token de la API de Coolify) y seguirlo en `/api/v1/deployments/<deployment_uuid>`. Tarda ~13 min (build ~9, más 3 de espera antes del healthcheck); es rolling update, así que el contenedor viejo sigue atendiendo hasta que el nuevo está sano. No deployar sin el OK del dueño.
+- El login de admin de pedidos tiene tope de 10 intentos cada 15 min por IP, y `pedidos.mjs` hace un login por llamada: para marcar muchos pedidos, hacerlo con un solo login.
 - Base: SQLite en el volumen persistente `/app/data` (también uploads y `private/`). Redeployar no la toca. La mudanza la importó de Supabase al arrancar (`IMPORT_FROM_DATABASE_URL` + `IMPORT_ID`, con marca `.imported-<id>` en `data/`): **no cambiar `IMPORT_ID`**, porque la reimporta y pisa todo lo cargado después del 18/11.
 - Envs y logs por la API de Coolify (`/api/v1/applications/<uuid>/envs`, `/logs`); la terminal del contenedor, por la web de Coolify.
 - Adjuntos viejos: varios archivos de `uploads/tickets`, `uploads/inventory` (NFND) y capturas de pedidos no llegaron al volumen (los logs dan ENOENT). Falta subirlos con `POST /api/admin/import-archive` desde la VM vieja.
