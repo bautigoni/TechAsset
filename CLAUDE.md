@@ -83,7 +83,10 @@ Todo dato operativo (dispositivos, préstamos, tareas, agenda, aulas, inventario
 
 - Tabla `tasks` con columnas extra: `responsables_json` (array `["Bauti","Equi"]`), `turno`. `responsable` (string) se mantiene por compatibilidad: `"Ambos"` cuando hay dos. Asignar a ambos asistentes guarda en ambos.
 - Subtareas: tabla `task_items`, endpoints `GET/POST/PATCH/DELETE /api/tasks/:id/items`. Cada cambio queda en `task_history`.
-- Edición de tareas: `TaskModal` se abre tanto para crear como para editar (recibe `initial`).
+- Edición de tareas: `TaskModal` se abre tanto para crear como para editar (recibe `initial`). Tareas acepta `openTaskId` para abrir una apenas llega (lo usa la tarjeta del Inicio).
+- Terminada = columna con `is_done` **o** con nombre de terminada ("Hecha", "Terminadas", "Finalizado", "Archivo"...): `isDoneTaskStateName` en `server/db.js` y la misma regex en `dashboard/NowPanel.tsx`.
+- "Tu tarea prioritaria" del Inicio (`NowPanel`): solo abiertas; primero las tuyas que estén vivas; orden: no olvidadas (sin vencimiento y sin movimiento en 45 días van al final), Urgente/Alta > Media > Baja, vencimiento más cercano, movida más recientemente. Tocarla abre la tarea.
+- Deshacer con Rehacer: `undoableToast({ message, undo, redo })` en `layout/Feedback.tsx` (Deshacer → "Rehacer" → Deshacer, sin límite). Lo usan mover una tarea entre columnas, quitar una subtarea y borrar equipos (uno o en lote). Toda acción nueva con Deshacer va por ahí.
 - Notas internas tipo chat / Traspaso TIC: `internal_notes` table + `/api/internal-notes` CRUD. Renderizado en la tab "Traspaso TIC" dentro de `TasksPage`.
 
 ## Próxima agenda
@@ -136,7 +139,8 @@ Sección para que cualquier cuenta con sesión pida correcciones o cosas nuevas 
 - Lista: una sola query, tope `REQUEST_LIMITS.listSize` (200, con `truncated` si quedó algo afuera), borradores propios primero y sin las conversaciones de los demás (los ítems no traen `messages`, `images`, `userMessages` ni `awaitingReply`).
 - Admin: `/api/admin/requests*`. Sesión propia con `REQUESTS_ADMIN_PASSWORD` (cookie `techasset_requests_admin`, path `/api/admin`) o un Superadmin logueado. Va **antes** de `authMiddleware`.
 - Front: vista `pedidos` (`src/components/requests/RequestsPage.tsx`), URL `/sede/<sede>/pedidos[/<id>]`; siempre en el menú y con el botón «Sugerir un cambio» de la barra superior. El chat no tiene scroll propio: una sola columna centrada y el scroll de la página. La columna `users.can_request_changes` quedó en la base de producción sin uso.
-- Flujo del dev ("mirá las correcciones"): `node scripts/dev/pedidos.mjs` (lee `scripts/dev/.secrets.json` con `{ url, password }`, gitignoreado; baja capturas a `.pedidos/<id>/`, también gitignoreado), implementar, deployar y `node scripts/dev/pedidos.mjs estado <id> done "nota cálida que diga dónde está el cambio"`.
+- Estados que ve quien lo mandó: **Recibido** (`pending` sin `read_at`) → **Leído** (`pending` con `read_at`) → **En proceso** (`in_progress`) → **Hecho** (`done`), o Descartado. `read_at` lo pone `POST /api/admin/requests/:id/read` (el script, al listar) o cualquier cambio de estado; abrir el detalle de admin no lo marca.
+- Flujo del dev ("mirá las correcciones"): `node scripts/dev/pedidos.mjs` (lee `scripts/dev/.secrets.json` con `{ url, password }`, gitignoreado; la contraseña es la env `REQUESTS_ADMIN_PASSWORD` de la app en Coolify; baja capturas a `.pedidos/<id>/`, también gitignoreado; lo listado queda Leído, `--no-leer` para no marcar), implementar, deployar y `node scripts/dev/pedidos.mjs estado <id> done "nota cálida que diga dónde está el cambio"`. Marcá Hecho **después** del deploy, nunca antes.
 
 ## Lista de docentes y alumnos
 
@@ -203,7 +207,15 @@ Botón opcional en la pantalla de login al lado del tradicional por mail. Si las
 
 ## Deployment
 
-**Producción real (VM bauhub, desde julio 2026): systemd, NO Docker.**
+**Producción (desde el 18/11/2026): Coolify, con SQLite.** Lo de la VM de abajo quedó como historia.
+
+- App `techasset` en https://coolify.becode.com.ar (uuid `gf1ozexolaookol4pag0njp7`), dominios `techasset.bauhub.online` y `techasset-nuevo.becode.com.ar`. Build por `Dockerfile`, healthcheck `/api/health`.
+- Rama desplegada: **`pedidos-noviembre`**, con **auto-deploy**: pushear a esa rama ya es deployar. No pushear ahí sin el OK del dueño.
+- Base: SQLite en el volumen persistente `/app/data` (también uploads y `private/`). Redeployar no la toca. La mudanza la importó de Supabase al arrancar (`IMPORT_FROM_DATABASE_URL` + `IMPORT_ID`, con marca `.imported-<id>` en `data/`): **no cambiar `IMPORT_ID`**, porque la reimporta y pisa todo lo cargado después del 18/11.
+- Envs y logs por la API de Coolify (`/api/v1/applications/<uuid>/envs`, `/logs`); la terminal del contenedor, por la web de Coolify.
+- Adjuntos viejos: varios archivos de `uploads/tickets`, `uploads/inventory` (NFND) y capturas de pedidos no llegaron al volumen (los logs dan ENOENT). Falta subirlos con `POST /api/admin/import-archive` desde la VM vieja.
+
+### Antes (VM bauhub, julio–noviembre 2026): systemd
 
 - Caddy corre en el host y proxea `techasset.bauhub.online` → `reverse_proxy 127.0.0.1:3013` (ver `/etc/caddy/Caddyfile`).
 - En el 3013 escucha el servicio systemd `techasset` (`/etc/systemd/system/techasset.service`): `node server/index.js` desde `/opt/apps/techasset`, con `.env` ahí (PORT=3013, `DATABASE_URL` a Postgres/Supabase, `ANTHROPIC_API_KEY`, `REQUESTS_ADMIN_PASSWORD`, y `OPENAI_API_KEY` solo si se quiere la voz del asistente).

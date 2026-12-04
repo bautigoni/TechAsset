@@ -7,6 +7,7 @@ import type { TaskColumn, TaskItem, TaskState } from '../../types';
 import { TaskCard } from './TaskCard';
 import { useDragScroll } from '../../hooks/useDragScroll';
 import { AnimatedNumber } from '../layout/AnimatedNumber';
+import { undoableToast } from '../layout/Feedback';
 
 /**
  * Fantasma del tablero mientras cargan las columnas.
@@ -81,6 +82,13 @@ export function TaskBoard({ tasks, columns, operator, consultationMode, animKey 
       try {
         await onMove(task.id, column.name, column.id);
         setMoveError('');
+        const from = { name: task.estado, id: task.columnId ?? null };
+        undoableToast({
+          message: `"${task.titulo}" pasó a ${column.name}.`,
+          undoneMessage: `"${task.titulo}" volvió a ${from.name}.`,
+          undo: () => onMove(task.id, from.name, from.id),
+          redo: () => onMove(task.id, column.name, column.id)
+        });
       } catch (reason) {
         // move() ya devolvio la tarjeta a su columna original; acá solo se avisa.
         setMoveError(reason instanceof Error ? reason.message : 'No se pudo mover la tarea.');

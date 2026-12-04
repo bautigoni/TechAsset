@@ -94,6 +94,52 @@ export function toast(options: ToastOptions | string) {
   return item.id;
 }
 
+/**
+ * Aviso con Deshacer que, una vez deshecho, ofrece Rehacer (y así ida y vuelta).
+ * `undo` revierte la acción y `redo` la vuelve a aplicar; si alguna falla, el
+ * error se avisa y la cadena se corta ahí.
+ */
+export function undoableToast(options: {
+  message: string;
+  undo: () => void | Promise<unknown>;
+  redo: () => void | Promise<unknown>;
+  undoneMessage?: string;
+  tone?: Tone;
+}) {
+  const { message, undo, redo, undoneMessage = 'Deshecho.', tone } = options;
+  return toast({
+    message,
+    tone,
+    action: {
+      label: 'Deshacer',
+      onClick: async () => {
+        try {
+          await undo();
+        } catch (reason) {
+          toast({ message: errorMessage(reason, 'No se pudo deshacer.'), tone: 'error' });
+          return;
+        }
+        toast({
+          message: undoneMessage,
+          tone: 'ok',
+          action: {
+            label: 'Rehacer',
+            onClick: async () => {
+              try {
+                await redo();
+              } catch (reason) {
+                toast({ message: errorMessage(reason, 'No se pudo rehacer.'), tone: 'error' });
+                return;
+              }
+              undoableToast(options);
+            }
+          }
+        });
+      }
+    }
+  });
+}
+
 export function dismissToast(id: number) {
   if (!toasts.some(item => item.id === id && !item.closing)) return;
   toasts = toasts.map(item => item.id === id ? { ...item, closing: true } : item);

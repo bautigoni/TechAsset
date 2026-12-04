@@ -5,7 +5,7 @@ import { deleteDevice, restoreDevice, updateDeviceStatus } from '../../services/
 import { getLoanState } from '../../utils/deviceState';
 import { Button } from '../layout/Button';
 import { SelectionBar } from '../layout/Selection';
-import { confirmDialog, errorMessage, promptDialog, toast } from '../layout/Feedback';
+import { confirmDialog, errorMessage, promptDialog, toast, undoableToast } from '../layout/Feedback';
 
 const STATES = ['Disponible', 'Fuera de servicio', 'En reparación', 'No encontrada', 'Sin revisar'];
 
@@ -88,15 +88,20 @@ export function DeviceBulkBar({ selectedDevices, operator, onClear, onLoanBatch,
     }
     await onChanged();
     onClear();
-    toast({
+    undoableToast({
       message: `${removed.length} equipos se movieron a la papelera.`,
-      action: {
-        label: 'Deshacer',
-        onClick: async () => {
-          for (const etiqueta of removed) await restoreDevice(etiqueta).catch(() => undefined);
-          await onChanged();
-          toast({ message: `${removed.length} equipos restaurados.`, tone: 'ok' });
-        }
+      undoneMessage: `${removed.length} equipos restaurados.`,
+      undo: async () => {
+        const failed: string[] = [];
+        for (const etiqueta of removed) await restoreDevice(etiqueta).catch(() => { failed.push(etiqueta); });
+        await onChanged();
+        if (failed.length) throw new Error(`No se pudieron restaurar: ${failed.join(', ')}`);
+      },
+      redo: async () => {
+        const failed: string[] = [];
+        for (const etiqueta of removed) await deleteDevice(etiqueta, operator).catch(() => { failed.push(etiqueta); });
+        await onChanged();
+        if (failed.length) throw new Error(`No se pudieron borrar: ${failed.join(', ')}`);
       }
     });
   });

@@ -85,6 +85,7 @@
 }
 .request-pill-draft { --pill: var(--muted); }
 .request-pill-pending { --pill: var(--blue); }
+.request-pill-read { --pill: var(--blue); }
 .request-pill-in_progress { --pill: var(--yellow); }
 .request-pill-done { --pill: var(--green); }
 .request-pill-discarded { --pill: var(--red); }

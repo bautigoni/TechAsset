@@ -32,6 +32,8 @@ export interface RequestListItem {
   createdAt: string;
   updatedAt: string;
   submittedAt: string;
+  /** Cuándo lo leyó el equipo; vacío = todavía "Recibido". */
+  readAt?: string;
   resolvedAt: string;
   /** Es de la cuenta que mira. Lo ajeno se lee pero no se escribe. */
   mine: boolean;
@@ -47,11 +49,17 @@ export interface ChangeRequest extends RequestListItem {
 
 export const STATUS_LABEL: Record<RequestStatus, string> = {
   draft: 'Borrador',
-  pending: 'Enviado',
-  in_progress: 'En curso',
+  pending: 'Recibido',
+  in_progress: 'En proceso',
   done: 'Hecho',
   discarded: 'Descartado'
 };
+
+/** Recibido → Leído → En proceso → Hecho: lo que ve quien lo mandó. */
+export function requestStatusLabel(request: Pick<RequestListItem, 'status' | 'readAt'>) {
+  if (request.status === 'pending' && request.readAt) return 'Leído';
+  return STATUS_LABEL[request.status];
+}
 
 export const KIND_LABEL: Record<RequestKind, string> = {
   fix: 'Algo no funciona',

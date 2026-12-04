@@ -13,7 +13,7 @@ import { DeviceTable } from './DeviceTable';
 import { DeviceGroupsManager } from './DeviceGroupsManager';
 import { DeviceTrashModal } from './DeviceTrashModal';
 import { restoreDevice } from '../../services/devicesApi';
-import { errorMessage, toast } from '../layout/Feedback';
+import { errorMessage, toast, undoableToast } from '../layout/Feedback';
 import { AddDeviceModal } from './AddDeviceModal';
 import { downloadDevicesCsv, importDevicesFromCsv } from '../../services/devicesApi';
 import { promptDialog } from '../layout/Feedback';
@@ -83,20 +83,11 @@ export function DevicesPage({ devices, consultationMode, operator, onAdd, onLoan
     try {
       await onDelete(device);
       // Borrar es ocultar: se puede deshacer al toque o restaurar después desde la papelera.
-      toast({
+      undoableToast({
         message: `${device.etiqueta} se movió a la papelera.`,
-        action: {
-          label: 'Deshacer',
-          onClick: async () => {
-            try {
-              await restoreDevice(device.etiqueta);
-              await onImported?.();
-              toast({ message: `${device.etiqueta} restaurado.`, tone: 'ok' });
-            } catch (reason) {
-              toast({ message: errorMessage(reason, 'No se pudo restaurar.'), tone: 'error' });
-            }
-          }
-        }
+        undoneMessage: `${device.etiqueta} restaurado.`,
+        undo: async () => { await restoreDevice(device.etiqueta); await onImported?.(); },
+        redo: async () => { await onDelete(device); }
       });
     } catch (error) {
       setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'No se pudo borrar el dispositivo.' });

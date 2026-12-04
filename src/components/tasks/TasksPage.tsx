@@ -19,8 +19,8 @@ import { confirmDialog, toast } from '../layout/Feedback';
 
 const PRIORITIES = ['Urgente', 'Media', 'Baja'];
 
-export function TasksPage(props: { tasks: TaskItem[]; kpis: Record<string, number>; operator: string; consultationMode: boolean; onSave: (task: Partial<TaskItem>) => Promise<unknown>; onMove: (id: string, state: TaskState, columnId?: number | null) => Promise<unknown> | void; onDelete: (id: string) => void; onRefresh?: () => Promise<unknown> | void }) {
-  const { tasks, operator, consultationMode, onSave, onMove, onDelete, onRefresh } = props;
+export function TasksPage(props: { tasks: TaskItem[]; kpis: Record<string, number>; operator: string; consultationMode: boolean; onSave: (task: Partial<TaskItem>) => Promise<unknown>; onMove: (id: string, state: TaskState, columnId?: number | null) => Promise<unknown> | void; onDelete: (id: string) => void; onRefresh?: () => Promise<unknown> | void; openTaskId?: string | null; onOpenTaskHandled?: () => void }) {
+  const { tasks, operator, consultationMode, onSave, onMove, onDelete, onRefresh, openTaskId, onOpenTaskHandled } = props;
   const [space, setSpace] = useState<'my' | 'team'>('team');
   // Selección múltiple: mover o borrar varias tareas de una.
   const selection = useSelection();
@@ -61,6 +61,15 @@ export function TasksPage(props: { tasks: TaskItem[]; kpis: Record<string, numbe
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<TaskItem | null>(null);
   const [message, setMessage] = useState('');
+  // Llegada desde el Inicio con una tarea elegida: se abre apenas está en la lista.
+  useEffect(() => {
+    if (!openTaskId) return;
+    const task = tasks.find(item => item.id === openTaskId);
+    if (!task) return;
+    if (task.visibility === 'private') setSpace('my');
+    setEditing(task);
+    onOpenTaskHandled?.();
+  }, [openTaskId, tasks, onOpenTaskHandled]);
   // `null` = cerrado. Un string vacío abre el modal de nueva columna.
   const [columnDraft, setColumnDraft] = useState<string | null>(null);
 

@@ -16,6 +16,7 @@ import {
   imageFilePath,
   isRequestOwner,
   listVisibleRequests,
+  markRequestRead,
   readRequestRow,
   removeImages,
   requestView,
@@ -324,6 +325,16 @@ changeRequestsAdminRouter.get('/admin/requests/:id', requireRequestsAdmin, (req,
   res.json({ ok: true, item: adminView(row) });
 });
 
+// "Lo leí": el pedido pasa de Recibido a Leído para quien lo mandó. Abrir el
+// detalle no lo marca (la lista del script trae todo de una); lo marca el
+// script al mostrarlo o este endpoint a mano.
+changeRequestsAdminRouter.post('/admin/requests/:id/read', requireRequestsAdmin, (req, res) => {
+  const row = adminRequest(req.params.id);
+  if (!row) return fail(res, 404, NOT_FOUND);
+  markRequestRead(row.id);
+  res.json({ ok: true, item: adminView(adminRequest(row.id)) });
+});
+
 changeRequestsAdminRouter.patch('/admin/requests/:id', requireRequestsAdmin, (req, res) => {
   const row = adminRequest(req.params.id);
   if (!row) return fail(res, 404, NOT_FOUND);
@@ -342,6 +353,7 @@ changeRequestsAdminRouter.patch('/admin/requests/:id', requireRequestsAdmin, (re
   }
   if (!Object.keys(fields).length) return fail(res, 400, 'Mandá status y/o note.');
   saveRequest(request, fields);
+  markRequestRead(request.id);
   if (fields.status && fields.status !== request.status) {
     addLocalMovement({ tipo: 'pedido', descripcion: `Pedido de cambios "${request.title}": ${request.status} → ${fields.status}`, operador: req.requestsAdmin.nombre, origen: 'Pedidos de cambios', siteCode: auditSite(request.user_id, request.site_code) });
   }

@@ -30,7 +30,9 @@ export const SuggestField = forwardRef<HTMLInputElement | null, {
   autoFocus?: boolean;
   required?: boolean;
   ariaLabel?: string;
-}>(function SuggestField({ value, onChange, options, onPick, className = 'loan-person-field', id, placeholder, autoFocus, required, ariaLabel }, ref) {
+  /** Enter en el campo con la lista cerrada (ej. Préstamos: prestar o saltar al dato que falta). */
+  onEnter?: () => void;
+}>(function SuggestField({ value, onChange, options, onPick, className = 'loan-person-field', id, placeholder, autoFocus, required, ariaLabel, onEnter }, ref) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(ref, () => inputRef.current, []);
@@ -86,6 +88,11 @@ export const SuggestField = forwardRef<HTMLInputElement | null, {
     if (event.key === 'Enter' && visible && active >= 0) {
       event.preventDefault();
       pick(active);
+      return;
+    }
+    if (event.key === 'Enter' && !visible && onEnter) {
+      event.preventDefault();
+      onEnter();
       return;
     }
     if (event.key === 'Escape' && visible) {

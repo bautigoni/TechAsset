@@ -67,6 +67,7 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
   const busyRef = useRef(false);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
   const personInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanFrameRef = useRef<number | null>(null);
@@ -84,6 +85,39 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
   const selectedLocation = locationOptions.find(item => item.label === location);
   const selectedReason = motiveOptions.find(item => item.label === reason);
   const requiresSchoolCourse = Boolean(selectedLocation?.requiresCourse);
+
+  // Prestar sin mouse: después de la persona, el primer dato que falta (Rol,
+  // Ubicación, curso o detalles que la opción pide; Motivo, comentario y
+  // accesorios son opcionales y se saltean). Si no falta nada, el botón principal.
+  const firstMissingField = () => {
+    const form = formRef.current;
+    if (!form) return null;
+    const byLabel = (label: string) => form.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    if (!role) return byLabel('Rol');
+    if (!location) return byLabel('Ubicación');
+    if (requiresSchoolCourse && !schoolLevel) return byLabel('Nivel');
+    if (requiresSchoolCourse && !course) return byLabel('Grado, año o curso');
+    if (selectedLocation?.requiresDetail && !locationDetail.trim()) return byLabel('Especificar ubicación');
+    if (selectedReason?.requiresDetail && !reasonDetail.trim()) return byLabel('Especificar motivo');
+    return null;
+  };
+  const primaryAction = () => formRef.current?.querySelector<HTMLButtonElement>('[data-loan-primary]:not(:disabled)') || null;
+  // Al elegir una sugerencia los datos llegan en el próximo render: el salto se
+  // hace en un efecto, con los valores ya puestos.
+  const [afterPick, setAfterPick] = useState(0);
+  useEffect(() => {
+    if (!afterPick) return;
+    (firstMissingField() || primaryAction())?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [afterPick]);
+  // Enter en Persona con la lista cerrada: si está todo, presta (o lo que diga el
+  // botón principal); si falta algo, lleva ahí.
+  const onPersonEnter = () => {
+    if (!person.trim()) return;
+    const missing = firstMissingField();
+    if (missing) { missing.focus(); return; }
+    primaryAction()?.click();
+  };
 
   useEffect(() => {
     if (!initialCode) return;
@@ -443,7 +477,7 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
   };
 
   return (
-    <form className="stack" onSubmit={event => event.preventDefault()}>
+    <form ref={formRef} className="stack" onSubmit={event => event.preventDefault()}>
       <label>Etiqueta 2023 o código</label>
       <div className="scan-input-row">
         <input ref={codeInputRef} className="input" value={code} onChange={event => setCode(event.target.value)} onKeyDown={onCodeKeyDown} placeholder={continuousScan ? 'Escanear y Enter (o agregar a lista)' : 'Ej. D1436 o QR'} autoComplete="off" />
@@ -503,7 +537,8 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
             value={person}
             onChange={setPerson}
             options={suggestionOptions}
-            onPick={index => { const suggestion = suggestions[index]; if (suggestion) applySuggestion(suggestion); }}
+            onPick={index => { const suggestion = suggestions[index]; if (suggestion) { applySuggestion(suggestion); setAfterPick(value => value + 1); } }}
+            onEnter={onPersonEnter}
             placeholder={selectedLoanState === 'loaned' ? 'A quién se lo pasás (opcional)' : 'Nombre de quien recibe (opcional)'}
           />
         </label>
@@ -517,8 +552,8 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
         <div className="grid-2">
           {requiresSchoolCourse && <label>Nivel<SelectField ariaLabel="Nivel" value={schoolLevel} placeholder="Seleccionar nivel" onChange={setSchoolLevel} options={SCHOOL_LEVEL_OPTIONS.map(value => ({ value, label: value }))} /></label>}
           {requiresSchoolCourse && <label>Grado / Año / Curso<SelectField ariaLabel="Grado, año o curso" value={course} placeholder="Seleccionar curso" onChange={setCourse} options={gradeOptions.map(value => ({ value, label: value }))} /></label>}
-          {selectedLocation?.requiresDetail && <label>Especificar ubicación<input className="input" value={locationDetail} onChange={event => setLocationDetail(event.target.value)} /></label>}
-          {selectedReason?.requiresDetail && <label>Especificar motivo<input className="input" value={reasonDetail} onChange={event => setReasonDetail(event.target.value)} /></label>}
+          {selectedLocation?.requiresDetail && <label>Especificar ubicación<input className="input" aria-label="Especificar ubicación" value={locationDetail} onChange={event => setLocationDetail(event.target.value)} /></label>}
+          {selectedReason?.requiresDetail && <label>Especificar motivo<input className="input" aria-label="Especificar motivo" value={reasonDetail} onChange={event => setReasonDetail(event.target.value)} /></label>}
         </div>
       )}
       <label>Comentario
@@ -574,16 +609,16 @@ export function LoanForm({ devices, onLend, onReturn, onRelend, onLendBatch, con
       <div className="actions">
         {continuousScan ? (
           <>
-            <Button type="button" variant="primary" onClick={handleConfirmMultipleLoan} disabled={consultationMode || busy || !validScanItems.length}>Confirmar préstamo múltiple ({validScanItems.length})</Button>
+            <Button type="button" variant="primary" data-loan-primary="" onClick={handleConfirmMultipleLoan} disabled={consultationMode || busy || !validScanItems.length}>Confirmar préstamo múltiple ({validScanItems.length})</Button>
             <Button type="button" onClick={clearScanList} disabled={busy || !scanItems.length}>Limpiar lista</Button>
             <Button type="button" onClick={cancelContinuousScan} disabled={busy}>Cancelar escaneo continuo</Button>
           </>
         ) : (
           <>
-            {selectedLoanState === 'available' && <Button type="button" variant="primary" disabled={consultationMode || busy} onClick={handleLend}>{busy ? 'Prestando...' : 'Prestar'}</Button>}
+            {selectedLoanState === 'available' && <Button type="button" variant="primary" data-loan-primary="" disabled={consultationMode || busy} onClick={handleLend}>{busy ? 'Prestando...' : 'Prestar'}</Button>}
             {selectedLoanState === 'loaned' && <Button type="button" variant="success" disabled={consultationMode || busy} onClick={handleReturn}>{busy ? 'Devolviendo...' : 'Devolver'}</Button>}
             {selectedLoanState === 'loaned' && onRelend && (person.trim() || comment.trim()) && (
-              <Button type="button" variant="primary" disabled={consultationMode || busy} onClick={handleRelend}>{busy ? 'Registrando...' : 'Devolver y prestar'}</Button>
+              <Button type="button" variant="primary" data-loan-primary="" disabled={consultationMode || busy} onClick={handleRelend}>{busy ? 'Registrando...' : 'Devolver y prestar'}</Button>
             )}
             <Button type="button" onClick={openCamera} disabled={cameraOpen}>Abrir cámara</Button>
             <Button type="button" onClick={stopCamera} disabled={!cameraOpen}>Cerrar cámara</Button>

@@ -7,7 +7,7 @@ import { AnimatedNumber } from '../layout/AnimatedNumber';
 import { useMountTransition } from '../../hooks/useMountTransition';
 import { formatDdMm } from '../../utils/taskDate';
 import { createTaskComment, createTaskItem, deleteTaskItem, getTaskComments, updateTaskItem } from '../../services/tasksApi';
-import { toast } from '../layout/Feedback';
+import { toast, undoableToast } from '../layout/Feedback';
 import { formatDate } from '../../utils/formatters';
 
 export function TaskCard({ task, operator, consultationMode, onDelete, onPatch, onEdit, onRefresh, onPointerDragStart, selected, onToggleSelect }: { task: TaskItem; operator: string; consultationMode: boolean; onMove: (state: TaskState) => void; onDelete: () => void; onPatch?: (patch: Partial<TaskItem>) => Promise<unknown> | void; onEdit?: () => void; onRefresh?: () => Promise<unknown> | void; onPointerDragStart?: () => void; selected?: boolean; onToggleSelect?: () => void }) {
@@ -99,7 +99,14 @@ export function TaskCard({ task, operator, consultationMode, onDelete, onPatch, 
                 await onRefresh?.();
                 // Una subtarea se borra seguido y de a muchas: en vez de preguntar
                 // cada vez, se puede deshacer (la vuelve a crear con el mismo texto).
-                toast({ message: `Subtarea quitada: ${item.texto}`, action: { label: 'Deshacer', onClick: async () => { await createTaskItem(task.id, { texto: item.texto, operator }); await onRefresh?.(); } } });
+                // Rehacer la vuelve a quitar: cada Deshacer la crea con otro id.
+                let currentId = item.id;
+                undoableToast({
+                  message: `Subtarea quitada: ${item.texto}`,
+                  undoneMessage: `Subtarea repuesta: ${item.texto}`,
+                  undo: async () => { const created = await createTaskItem(task.id, { texto: item.texto, operator }); currentId = created.item.id; await onRefresh?.(); },
+                  redo: async () => { await deleteTaskItem(task.id, currentId, operator); await onRefresh?.(); }
+                });
               }}>×</button>
             </label>
           ))}

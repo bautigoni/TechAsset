@@ -351,6 +351,39 @@ describe('admin', () => {
     assert.equal((await call('GET', `/admin/requests/${id}/images/${imageId}`)).status, 401);
   });
 
+  test('Recibido → Leído: marcar leído una vez, lo ve quien lo pidió y otro', async () => {
+    const { data } = await call('POST', '/requests', { cookie: users.ana.cookie });
+    const id = data.item.id;
+    await call('POST', `/requests/${id}/messages`, { cookie: users.ana.cookie, form: messageForm('Algo para leer') });
+    // Un borrador no se marca.
+    assert.equal((await call('POST', `/admin/requests/${id}/read`, { cookie: adminCookie })).status, 404);
+    await call('POST', `/requests/${id}/submit`, { cookie: users.ana.cookie });
+    assert.equal((await call('GET', `/requests/${id}`, { cookie: users.ana.cookie })).data.item.readAt, '');
+    // Abrir el detalle desde admin no lo marca.
+    await call('GET', `/admin/requests/${id}`, { cookie: adminCookie });
+    assert.equal((await call('GET', `/requests/${id}`, { cookie: users.ana.cookie })).data.item.readAt, '');
+
+    const read = await call('POST', `/admin/requests/${id}/read`, { cookie: adminCookie });
+    assert.equal(read.status, 200);
+    const firstRead = read.data.item.readAt;
+    assert.ok(firstRead);
+    assert.equal(read.data.item.status, 'pending');
+    // La segunda vez no pisa la fecha.
+    assert.equal((await call('POST', `/admin/requests/${id}/read`, { cookie: adminCookie })).data.item.readAt, firstRead);
+    assert.equal((await call('POST', `/admin/requests/${id}/read`)).status, 401);
+
+    assert.equal((await call('GET', `/requests/${id}`, { cookie: users.ana.cookie })).data.item.readAt, firstRead);
+    const others = await call('GET', '/requests', { cookie: users.beto.cookie });
+    assert.equal(others.data.items.find(entry => entry.id === id).readAt, firstRead);
+  });
+
+  test('cambiar el estado también cuenta como leído', async () => {
+    const id = await newRequestWithMessage(users.ana);
+    await call('POST', `/requests/${id}/submit`, { cookie: users.ana.cookie });
+    const progress = await call('PATCH', `/admin/requests/${id}`, { cookie: adminCookie, json: { status: 'in_progress' } });
+    assert.ok(progress.data.item.readAt);
+  });
+
   test('un Superadmin logueado también entra a la API de admin', async () => {
     const boss = makeUser('jefa@colegio.test');
     getDb().prepare("UPDATE users SET rol_global='Superadmin' WHERE id=?").run(boss.id);

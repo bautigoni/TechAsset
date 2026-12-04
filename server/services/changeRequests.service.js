@@ -65,6 +65,7 @@ export function requestView(request, { withMessages = true } = {}) {
     createdAt: request.created_at,
     updatedAt: request.updated_at,
     submittedAt: request.submitted_at || '',
+    readAt: request.read_at || '',
     resolvedAt: request.resolved_at || ''
   };
   if (withMessages) {
@@ -127,6 +128,12 @@ export function saveRequest(request, fields) {
   return next;
 }
 
+/** El equipo lo leyó: pasa de "Recibido" a "Leído". Solo la primera vez. */
+export function markRequestRead(id) {
+  const ts = nowIso();
+  getDb().prepare("UPDATE change_requests SET read_at=? WHERE id=? AND status<>'draft' AND COALESCE(read_at,'')=''").run(ts, String(id || ''));
+}
+
 export function createDraft(userId, siteCode) {
   const ts = nowIso();
   const id = crypto.randomUUID();
@@ -154,7 +161,7 @@ export function listVisibleRequests(viewerId) {
   // De más: los borradores vacíos se filtran acá (findEmptyDraft evita juntarlos)
   // y una fila extra dice si quedó algo afuera.
   const rows = getDb().prepare(`
-    SELECT r.id, r.user_id, r.status, r.title, r.summary_json, r.ready, r.note, r.created_at, r.updated_at, r.submitted_at, r.resolved_at,
+    SELECT r.id, r.user_id, r.status, r.title, r.summary_json, r.ready, r.note, r.created_at, r.updated_at, r.submitted_at, r.read_at, r.resolved_at,
       CASE WHEN r.status='draft' THEN r.messages_json ELSE '[]' END AS messages_json,
       u.nombre AS user_nombre, u.email AS user_email
     FROM change_requests r LEFT JOIN users u ON u.id=r.user_id

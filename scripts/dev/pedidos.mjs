@@ -4,7 +4,11 @@
 //   node scripts/dev/pedidos.mjs                      pendientes y en curso, con resumen y charla
 //   node scripts/dev/pedidos.mjs --all                todos (menos borradores)
 //   node scripts/dev/pedidos.mjs --json               lo mismo en JSON (para otro script o un agente)
+//   node scripts/dev/pedidos.mjs --no-leer            listar sin marcarlos como leídos
 //   node scripts/dev/pedidos.mjs estado <id> <pending|in_progress|done|discarded> "nota"
+//
+// Lo que se lista queda "Leído" para quien lo mandó (Recibido → Leído → En
+// proceso → Hecho). Con --no-leer no se marca nada.
 //
 // La nota la ve la persona en la app: escribila cálida y concreta, en
 // rioplatense, y decí dónde encontrar el cambio. <id> acepta los primeros
@@ -25,7 +29,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const SECRETS = path.join(here, '.secrets.json');
 const STATUSES = ['pending', 'in_progress', 'done', 'discarded'];
-const STATUS_LABEL = { draft: 'Borrador', pending: 'Enviado', in_progress: 'En curso', done: 'Hecho', discarded: 'Descartado' };
+const STATUS_LABEL = { draft: 'Borrador', pending: 'Recibido', in_progress: 'En proceso', done: 'Hecho', discarded: 'Descartado' };
+const statusLabel = item => (item.status === 'pending' && item.readAt ? 'Leído' : STATUS_LABEL[item.status] || item.status);
 const KIND_LABEL = { fix: 'Algo no funciona', change: 'Cambiar algo que ya existe', new: 'Algo nuevo' };
 
 function die(message) {
@@ -91,8 +96,10 @@ async function downloadImages(item) {
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[image.mime] || 'img';
     const file = path.join(dir, `${String(index + 1).padStart(2, '0')}-${image.id.slice(0, 8)}.${ext}`);
     if (!fs.existsSync(file)) {
-      const { data } = await api('GET', `/admin/requests/${item.id}/images/${image.id}`);
-      fs.writeFileSync(file, data);
+      // Una captura que falta en el server (p. ej. tras una mudanza) no corta la lista.
+      const response = await fetch(`${BASE}/api/admin/requests/${item.id}/images/${image.id}`, { headers: { Cookie: cookie } });
+      if (!response.ok) { saved.push({ id: image.id, name: image.name, file: `(captura no disponible: HTTP ${response.status})` }); continue; }
+      fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
     }
     saved.push({ id: image.id, name: image.name, file: path.relative(root, file) });
   }
@@ -111,7 +118,7 @@ function printRequest(item, files) {
   console.log(line);
   console.log(`${item.title || s.title || 'Pedido sin título'}`);
   console.log(`  id:        ${item.id}`);
-  console.log(`  estado:    ${STATUS_LABEL[item.status] || item.status}${item.ready ? '' : ' (la IA no llegó a marcarlo listo)'}`);
+  console.log(`  estado:    ${statusLabel(item)}${item.ready ? '' : ' (la IA no llegó a marcarlo listo)'}`);
   console.log(`  pidió:     ${item.requester?.nombre || '—'} <${item.requester?.email || '—'}>${item.siteCode ? ` · sede ${item.siteCode}` : ''}`);
   console.log(`  enviado:   ${fmt(item.submittedAt)}${item.resolvedAt ? ` · resuelto ${fmt(item.resolvedAt)}` : ''}`);
   console.log('');
@@ -130,10 +137,17 @@ function printRequest(item, files) {
   }
 }
 
-async function list(all, asJson) {
+async function list(all, asJson, markRead) {
   const items = await fetchRequests(all);
   const withFiles = [];
   for (const item of items) withFiles.push({ ...item, files: await downloadImages(item) });
+  if (markRead) {
+    for (const item of withFiles) {
+      if (item.status !== 'pending' || item.readAt) continue;
+      const { data } = await api('POST', `/admin/requests/${item.id}/read`);
+      item.readAt = data.item.readAt;
+    }
+  }
   if (asJson) {
     console.log(JSON.stringify(withFiles, null, 2));
     return;
@@ -153,11 +167,11 @@ async function setStatus(prefix, status, note) {
   const body = { status };
   if (note !== undefined) body.note = note;
   const { data } = await api('PATCH', `/admin/requests/${item.id}`, body);
-  console.log(`✔ "${data.item.title}" → ${STATUS_LABEL[data.item.status]}${data.item.note ? `\n  Nota: ${data.item.note}` : ''}`);
+  console.log(`✔ "${data.item.title}" → ${statusLabel(data.item)}${data.item.note ? `\n  Nota: ${data.item.note}` : ''}`);
 }
 
 const args = process.argv.slice(2);
 await login();
 if (args[0] === 'estado') await setStatus(args[1], args[2], args[3]);
-else if (!args[0] || args[0].startsWith('--')) await list(args.includes('--all'), args.includes('--json'));
+else if (!args[0] || args[0].startsWith('--')) await list(args.includes('--all'), args.includes('--json'), !args.includes('--no-leer'));
 else die(`Comando desconocido "${args[0]}". Mirá el encabezado de scripts/dev/pedidos.mjs.`);

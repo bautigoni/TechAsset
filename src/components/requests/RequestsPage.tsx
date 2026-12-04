@@ -7,7 +7,7 @@ import { DATE_ONLY, TIME_HM, formatDate } from '../../utils/formatters';
 import {
   KIND_LABEL,
   REQUEST_LIMITS,
-  STATUS_LABEL,
+  requestStatusLabel,
   askReply,
   deleteRequest,
   getRequest,
@@ -60,8 +60,9 @@ export function RequestsPage() {
 
 // ---------- Lista ----------
 
-function StatusPill({ status }: { status: ChangeRequest['status'] }) {
-  return <span className={`request-pill request-pill-${status}`}>{STATUS_LABEL[status]}</span>;
+function StatusPill({ request }: { request: Pick<RequestListItem, 'status' | 'readAt'> }) {
+  const read = request.status === 'pending' && request.readAt;
+  return <span className={`request-pill request-pill-${read ? 'read' : request.status}`}>{requestStatusLabel(request)}</span>;
 }
 
 function RequestList({ onOpen }: { onOpen: (id: string) => void }) {
@@ -100,7 +101,7 @@ function RequestList({ onOpen }: { onOpen: (id: string) => void }) {
       <ol className="requests-how" aria-label="Cómo funciona">
         <li><span className="requests-how-num" aria-hidden="true">1</span><div><strong>Contalo como se lo contarías a alguien</strong><p>Con tus palabras. Si ayuda, sumá una captura de la pantalla.</p></div></li>
         <li><span className="requests-how-num" aria-hidden="true">2</span><div><strong>La IA te pregunta lo que falta</strong><p>Y va armando un resumen claro de lo que necesitás.</p></div></li>
-        <li><span className="requests-how-num" aria-hidden="true">3</span><div><strong>Lo enviás y lo seguís desde acá</strong><p>Lo enviado lo lee cualquier cuenta, con la charla y las capturas. Vas a ver cuándo está en curso y cuándo está hecho.</p></div></li>
+        <li><span className="requests-how-num" aria-hidden="true">3</span><div><strong>Lo enviás y lo seguís desde acá</strong><p>Lo enviado lo lee cualquier cuenta, con la charla y las capturas. Vas a ver si está recibido, leído, en proceso o hecho.</p></div></li>
       </ol>
 
       {error && <div className="tool-error" role="alert">{error}</div>}
@@ -129,7 +130,7 @@ function RequestList({ onOpen }: { onOpen: (id: string) => void }) {
                   </span>
                   {item.note && <span className="request-row-note"><strong>Respuesta del equipo:</strong> {item.note}</span>}
                 </span>
-                <StatusPill status={item.status} />
+                <StatusPill request={item} />
               </button>
             </li>
           ))}
@@ -354,7 +355,7 @@ function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <button type="button" className="requests-back" onClick={onBack}><ArrowLeft size={16} /> Pedidos de cambios</button>
       <div className="request-titlebar">
         <h2>{title}</h2>
-        <StatusPill status={request.status} />
+        <StatusPill request={request} />
       </div>
       {!mine && (
         <p className="request-byline muted">

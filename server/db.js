@@ -902,6 +902,8 @@ export function initDb(database = getDb()) {
   `);
 
   ensureColumn(database, 'agenda', 'site_code', "TEXT DEFAULT 'NFPT'");
+  // Pedidos de cambios: cuándo lo leyó el equipo ("Recibido" → "Leído").
+  ensureColumn(database, 'change_requests', 'read_at', "TEXT DEFAULT ''");
   ensureColumn(database, 'agenda_history', 'site_code', "TEXT DEFAULT 'NFPT'");
   ensureColumn(database, 'tasks', 'site_code', "TEXT DEFAULT 'NFPT'");
   ensureColumn(database, 'task_history', 'site_code', "TEXT DEFAULT 'NFPT'");
@@ -1793,6 +1795,15 @@ export function buildTaskContext(siteCode) {
   return { itemsByTask, columnsById, commentsByTask };
 }
 
+// Una columna cuenta como terminada si está marcada así o si su nombre lo dice
+// ("Hecha", "Terminadas", "Finalizado", "Archivo"...): cada sede crea columnas
+// propias y no siempre tilda "es la de terminadas".
+const DONE_TASK_STATE = /^(hech[oa]s?|terminad[oa]s?|finalizad[oa]s?|completad[oa]s?|cerrad[oa]s?|resuelt[oa]s?|list[oa]s?|archivad[oa]s?|archivo)$/;
+export function isDoneTaskStateName(value) {
+  const name = String(value || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return Boolean(name) && DONE_TASK_STATE.test(name);
+}
+
 export function rowToTask(row, ctx) {
   const site = row.site_code || config.defaultSiteCode || 'NFPT';
   const responsables = parseTaskResponsables(row);
@@ -1820,7 +1831,7 @@ export function rowToTask(row, ctx) {
     estado: column?.name || row.estado || 'Pendiente',
     columnId: column?.id || row.column_id || null,
     columnColor: column?.color || '',
-    done: Boolean(column?.is_done) || row.estado === 'Hecha',
+    done: Boolean(column?.is_done) || isDoneTaskStateName(column?.name) || isDoneTaskStateName(row.estado),
     visibility: row.visibility === 'private' ? 'private' : 'team',
     ownerEmail: row.owner_email || '',
     prioridad: row.prioridad || 'Media',

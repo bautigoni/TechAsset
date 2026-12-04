@@ -65,7 +65,7 @@ const FILTER_TITLES: Record<string, string> = {
   out: 'Dispositivos fuera de servicio'
 };
 
-export function Dashboard({ devices, counts, agenda, tasks, movements, operator, consultationMode = false, onNavigate, onLoan, onReturn, onProfile, onEdit }: {
+export function Dashboard({ devices, counts, agenda, tasks, movements, operator, consultationMode = false, onNavigate, onOpenTask, onLoan, onReturn, onProfile, onEdit }: {
   operator: string;
   consultationMode?: boolean;
   devices: Device[];
@@ -74,6 +74,7 @@ export function Dashboard({ devices, counts, agenda, tasks, movements, operator,
   tasks: TaskItem[];
   movements: Movement[];
   onNavigate: (view: ViewKey) => void;
+  onOpenTask?: (task: TaskItem) => void;
   onLoan: (device: Device) => void;
   onReturn: (device: Device) => Promise<unknown> | void;
   onProfile: (device: Device) => void;
@@ -124,7 +125,7 @@ export function Dashboard({ devices, counts, agenda, tasks, movements, operator,
           ))}
         </div>
       </div>
-      <NowPanel agenda={agenda} tasks={tasks} operator={operator} consultationMode={consultationMode} onAgenda={() => onNavigate('agenda')} onTasks={() => onNavigate('tasks')} />
+      <NowPanel agenda={agenda} tasks={tasks} operator={operator} consultationMode={consultationMode} onAgenda={() => onNavigate('agenda')} onTasks={() => onNavigate('tasks')} onOpenTask={onOpenTask} />
       <RecentMovements items={movements} />
       <section className="card dashboard-device-section" ref={tableRef}>
         <div className="card-head">
