@@ -169,7 +169,7 @@ body:not(:has(.bottom-nav)) .main-content:has(.wrapped-view) { padding-bottom: 0
 .wr-button.is-quiet { background: transparent; border-color: currentColor; color: inherit; }
 .wr-button:disabled { opacity: .55; cursor: default; }
 .wr-button:active:not(:disabled), .wr-period:active { transform: scale(.98); }
-.wr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 4cqh !important; }
+.wr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4cqh !important; }
 .wr-actions .wr-button { min-width: 152px; }
 .wr-actions .wr-note { flex: 1 1 200px; display: flex; align-items: center; }
 .wr-end { position: absolute; z-index: 3; left: 8cqw; right: 8cqw; bottom: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
@@ -212,6 +212,9 @@ body:not(:has(.bottom-nav)) .main-content:has(.wrapped-view) { padding-bottom: 0
   .wr-matches .wr-note { grid-column: 1 / -1; }
   .wr-body { padding: 80px 24px 76px; }
   .wr-end { left: 24px; right: 24px; bottom: 20px; }
+  .wr-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .wr-actions .wr-button { min-width: 0; padding: 0 12px; }
+  .wr-actions .wr-note { grid-column: 1 / -1; }
   .wr-end .wr-button { flex: 1 1 auto; padding: 0 14px; }
 }
 

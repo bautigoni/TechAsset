@@ -22,9 +22,9 @@ const EMPTY: Record<WrappedScope, string> = {
 const MUTED_KEY = 'techasset_wrapped_muted';
 
 // La dirección dice cuál se está viendo, y Atrás vuelve a donde se estaba.
-function useWrappedUrl(scope: WrappedScope, onClose: () => void) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+function useWrappedUrl(scope: WrappedScope, onBack: () => void) {
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
   useEffect(() => {
     const match = window.location.pathname.match(/^\/sede\/[^/]+/i);
     if (!match) return;
@@ -34,7 +34,7 @@ function useWrappedUrl(scope: WrappedScope, onClose: () => void) {
     window.history[inside ? 'replaceState' : 'pushState'](null, '', next);
   }, [scope]);
   useEffect(() => {
-    const onPop = () => { if (!/\/wrapped(\/|$)/i.test(window.location.pathname)) closeRef.current(); };
+    const onPop = () => { if (!/\/wrapped(\/|$)/i.test(window.location.pathname)) backRef.current(); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -43,13 +43,15 @@ function useWrappedUrl(scope: WrappedScope, onClose: () => void) {
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const readMuted = () => { try { return localStorage.getItem(MUTED_KEY) === '1'; } catch { return false; } };
 
-export function WrappedPage({ initial, canSeeOthers, siteName, onClose }: {
+export function WrappedPage({ initial, canSeeOthers, siteName, onClose, onBack }: {
   initial: WrappedTarget;
   /** Con acceso a Analítica: además del propio, el del colegio y el de cualquiera. */
   canSeeOthers: boolean;
   siteName: string;
   /** Al cerrar o al terminar: se sigue en el Resumen de lo mismo. */
   onClose: (target: WrappedTarget) => void;
+  /** El Atrás del navegador: a donde se estaba. */
+  onBack: (target: WrappedTarget) => void;
 }) {
   const [chosenScope, setScope] = useState<WrappedScope>(initial.scope);
   const scope = canSeeOthers ? chosenScope : 'yo';
@@ -75,7 +77,15 @@ export function WrappedPage({ initial, canSeeOthers, siteName, onClose }: {
   const closeRef = useRef(close);
   closeRef.current = close;
 
-  useWrappedUrl(scope, close);
+  useWrappedUrl(scope, () => onBack(source.target));
+
+  // Quien no tiene nada a su nombre empieza por el del colegio (una sola vez: después elige).
+  const orSite = useRef(Boolean(initial.orSite));
+  useEffect(() => {
+    if (!data) return;
+    if (orSite.current && canSeeOthers && scope === 'yo' && !data.total) setScope('colegio');
+    orSite.current = false;
+  }, [canSeeOthers, data, scope]);
 
   const slides = useMemo(() => (data ? buildSlides(data) : []), [data]);
   const last = slides.length - 1;
@@ -211,6 +221,7 @@ export function WrappedPage({ initial, canSeeOthers, siteName, onClose }: {
                 {error
                   ? <button type="button" className="wr-button" onClick={retry}>Reintentar</button>
                   : <button type="button" className="wr-button" disabled={!slides.length} onClick={start}>{who && !data ? 'Preparando…' : 'Empezar'}</button>}
+                <button type="button" className="wr-button is-quiet" onClick={close}>Ver el resumen</button>
                 {/* Con alto reservado: al cargar no se mueve nada. */}
                 <p className="wr-note" role="status">
                   {error || (!who ? 'Elegí a alguien para armar su Wrapped.' : data && !slides.length ? EMPTY[scope] : person && scope === 'persona' ? `El Wrapped de ${person.name}. Tiene música.` : 'Tiene música: se apaga con el parlante.')}

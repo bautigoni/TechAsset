@@ -16,7 +16,7 @@ const APP_MAP = `MAPA DE TECHASSET (menú de la izquierda; en el celular, barra 
 - Préstamos: prestar y devolver (con lector de código o a mano), escaneo continuo de varios equipos con un solo formulario de persona/rol/ubicación/motivo, grilla por tipo de equipo, cartelitos para alumnos.
 - Historial: todos los movimientos con búsqueda, filtros y paginado.
 - Inventario TIC: recursos maker y stock de componentes por categoría, con foto y ficha.
-- Resumen: informe formal del año, los últimos 3 meses o el mes (préstamos, equipos más prestados, quiénes más pidieron, horarios, equipo TIC, incidencias). Hay uno del colegio y uno por persona; cada uno ve el suyo, y los demás quien ve Analítica. Se entra desde el menú, el Dashboard, Analítica o la cuenta ("Tu resumen"). "Ver como presentación" muestra lo mismo en pantallas animadas con música (Wrapped).
+- Resumen: informe formal del año, los últimos 3 meses o el mes (préstamos, equipos más prestados, quiénes más pidieron, horarios, equipo TIC, incidencias). Hay uno del colegio y uno por persona; cada uno ve el suyo, y los demás quien ve Analítica. Desde el menú, el Dashboard o la cuenta ("Tu resumen") se abre primero como presentación: pantallas animadas con música (Wrapped); al terminar, o con "Ver el resumen", queda el informe. Desde Analítica se abre el informe.
 - Analítica: métricas de préstamos y uso. Arriba, "¿Son la misma persona?" pregunta por nombres parecidos de los préstamos.
 - Agenda TIC: actividades por día y horario (estados Pendiente, Entregado, Realizado, Cancelado), próxima actividad.
 - Horarios: horarios docentes y recreos por grupo.

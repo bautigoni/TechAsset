@@ -13,7 +13,7 @@ export const PERIODS: Array<{ key: WrappedPeriod; label: string }> = [
 export type WrappedScope = 'yo' | 'colegio' | 'persona';
 export type WrappedPerson = { key: string; name: string; value: number };
 /** Qué se está viendo: pasa del Resumen a la presentación y vuelve. */
-export interface WrappedTarget { scope: WrappedScope; period?: WrappedPeriod; person?: WrappedPerson | null }
+export interface WrappedTarget { scope: WrappedScope; period?: WrappedPeriod; person?: WrappedPerson | null; /** Sin nada propio, el del colegio. */ orSite?: boolean }
 
 const plain = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
