@@ -194,6 +194,31 @@ test('un error de tipeo se pregunta; dos personas en un renglón no son nadie', 
   assert.deepEqual(pairs, ['Lola Flores / Lola Florez']);
 });
 
+test('Equi es Ezequiel Fernández Cruz: una sola persona aunque tenga dos cuentas, y Eze Mastro es otra', () => {
+  const at = day => `2024-05-0${day}T13:00:00Z`;
+  const now = Date.parse('2024-06-01T13:00:00Z');
+  const full = makeUser('efc@colegio.test', 'Ezequiel Fernandez Cruz', 'Asistente TIC tarde');
+  makeUser('mastro@colegio.test', 'Eze Mastro', 'Asistente TIC tarde');
+  const check = () => {
+    const data = buildSiteWrapped('NFPT', 'anio', now);
+    assert.deepEqual(data.topPeople.map(person => [person.name, person.value]), [['Ezequiel Fernandez Cruz', 2]]);
+    assert.deepEqual(data.operators.map(item => [item.label, item.value]), [['Ezequiel Fernandez Cruz', 4], ['Eze Mastro', 1]]);
+    const person = buildPersonWrapped('NFPT', full.key, 'anio', now);
+    assert.deepEqual([person.borrowed.total, person.attended.total, person.attended.position], [2, 4, 1]);
+  };
+  lend(at(6), 'D0007', 'Equi', { operador: 'equi' });
+  giveBack(at(7), 'D0007', { operador: 'Equi' });
+  lend(at(8), 'D0008', 'Fernández Cruz, Ezequiel', { operador: 'Ezequiel Fernández Cruz' });
+  giveBack(at(9), 'D0008', { operador: 'Ezequiel Fernandez' });
+  addLoanEvent({ siteCode: 'NFPT', tipo: 'devolucion', etiqueta: 'D0099', operador: 'Eze Mastro', timestamp: at(9) });
+  check();
+  // Con las dos cuentas, cualquiera de las dos es la misma persona.
+  const nick = makeUser('equi@colegio.test', 'equi', 'Asistente TIC tarde');
+  check();
+  assert.deepEqual(buildPersonWrapped('NFPT', nick.key, 'anio', now), buildPersonWrapped('NFPT', full.key, 'anio', now));
+  assert.equal(listWrappedPeople('NFPT', 'anio', now).filter(item => /equi|ezequiel/i.test(item.name)).length, 1);
+});
+
 test('el propio lo ve cualquiera; el del colegio y el de otros, quien ve Analítica', async () => {
   const roles = [{ name: 'Docente sin analítica', admin: false, view: ['loans'], edit: [] }];
   const ts = nowIso();

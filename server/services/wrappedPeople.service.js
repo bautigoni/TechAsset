@@ -93,7 +93,7 @@ function buildPeople(siteCode) {
   const accounts = db.prepare(`
     SELECT u.id, u.nombre, u.email FROM users u
     WHERE u.rol_global='Superadmin' OR EXISTS (SELECT 1 FROM user_sites us WHERE us.user_id=u.id AND us.site_code=?)
-  `).all(siteCode).map(row => ({ key: `u:${row.id}`, name: properName(String(row.nombre || row.email || '').trim()), email: String(row.email || '').toLowerCase(), words: tokens(row.nombre) }));
+  `).all(siteCode).map(row => ({ id: Number(row.id), key: `u:${row.id}`, name: properName(String(row.nombre || row.email || '').trim()), email: String(row.email || '').toLowerCase(), words: tokens(row.nombre) }));
   for (const account of accounts) nodeOf(account.name)?.accounts.push(account);
 
   // Solo se compara lo que comparte alguna palabra.
@@ -122,12 +122,12 @@ function buildPeople(siteCode) {
     }
     return '';
   };
-  const join = (a, b) => {
+  const join = (a, b, sure = false) => {
     const left = groupOf.get(a);
     const right = groupOf.get(b);
     if (left === right) return;
-    // Dos cuentas nunca son la misma persona.
-    if ([...left, ...right].flatMap(node => node.accounts).length > 1) return;
+    // Dos cuentas no son la misma persona, salvo que alguien lo haya dicho.
+    if (!sure && [...left, ...right].flatMap(node => node.accounts).length > 1) return;
     if (['distintas', 'no_se'].includes(answerBetween(a, b))) return;
     for (const node of right) { left.add(node); groupOf.set(node, left); }
   };
@@ -138,7 +138,7 @@ function buildPeople(siteCode) {
     if (row.answer !== 'misma') continue;
     const a = nodes.get(row.name_a);
     const b = nodes.get(row.name_b);
-    join(a, b);
+    join(a, b, true);
     if (isVaguer(a, b)) confirmed.add(a);
     if (isVaguer(b, a)) confirmed.add(b);
   }
@@ -166,10 +166,13 @@ function buildPeople(siteCode) {
   const people = new Map();
   for (const group of new Set(groupOf.values())) {
     const members = [...group];
-    const account = members.flatMap(node => node.accounts)[0];
+    const own = members.flatMap(node => node.accounts).sort((a, b) => a.id - b.id);
+    // Con dos cuentas, manda la primera y el nombre es el más completo.
+    const account = own[0];
+    const named = own.reduce((best, item) => (item.words.length > best.words.length ? item : best), account);
     // Lo representa la forma más completa de escribirlo.
     const face = members.reduce((best, node) => (isVaguer(best, node) || (!isVaguer(node, best) && node.loans > best.loans) ? node : best));
-    people.set(group, { key: account?.key || `n:${face.id}`, name: account?.name || face.label, unsure: unsure.has(group) });
+    people.set(group, { key: account?.key || `n:${face.id}`, name: named?.name || face.label, unsure: unsure.has(group), accounts: own.map(item => item.key) });
   }
   return { accounts, nodes, similar, groupOf, confirmed, answerBetween, people };
 }
@@ -178,7 +181,19 @@ function buildPeople(siteCode) {
 export function peopleResolver(siteCode) {
   const { accounts, nodes, groupOf, people } = buildPeople(siteCode);
   const byKey = new Map(accounts.map(account => [account.key, { name: account.name, unsure: false }]));
-  for (const person of people.values()) if (person.name) byKey.set(person.key, person);
+  const mainKey = new Map();
+  for (const person of people.values()) {
+    if (person.name) byKey.set(person.key, person);
+    for (const key of person.accounts) mainKey.set(key, person.key);
+  }
+  const canonical = key => mainKey.get(key) || key;
+  // Los apodos que no se parecen al nombre ("Equi" es "Ezequiel"), ya aclarados.
+  const same = getDb().prepare("SELECT name_a, name_b FROM person_matches WHERE site_code=? AND answer='misma'").all(siteCode);
+  const otherNames = label => {
+    const { id, name } = parseName(label);
+    const isIt = other => other === id || (name.length >= 2 && contains(other.split(' '), name));
+    return same.flatMap(row => [...(isIt(row.name_a) ? [row.name_b] : []), ...(isIt(row.name_b) ? [row.name_a] : [])]);
+  };
   const staffCache = new Map();
 
   // Entre el equipo valen los apodos de siempre ("Bauti" es "Bautista Igoni").
@@ -199,7 +214,7 @@ export function peopleResolver(siteCode) {
     borrower(label) {
       const email = String(label || '').trim().toLowerCase();
       const account = email && accounts.find(item => item.email === email);
-      if (account) return account.key;
+      if (account) return canonical(account.key);
       const node = nodes.get(parseName(label).id);
       return node ? people.get(groupOf.get(node)).key : '';
     },
@@ -207,9 +222,14 @@ export function peopleResolver(siteCode) {
     staff(label) {
       // Lo hecho por el conector o el asistente figura "Ana (vía Claude)".
       const name = String(label || '').replace(/\s*\(vía .*\)$/, '').trim();
-      if (!staffCache.has(name)) staffCache.set(name, name ? findStaff(name) : '');
+      if (!staffCache.has(name)) {
+        const found = name ? findStaff(name) || otherNames(name).map(findStaff).find(Boolean) || '' : '';
+        staffCache.set(name, canonical(found));
+      }
       return staffCache.get(name);
     },
+    /** Quien tiene dos cuentas es una sola persona. */
+    canonical,
     name: key => byKey.get(key)?.name || '',
     /** Puede ser más de una persona: no se le atribuye nada. */
     unsure: key => Boolean(byKey.get(key)?.unsure)

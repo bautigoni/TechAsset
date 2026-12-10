@@ -216,7 +216,7 @@ function dates(data: WrappedData) {
   const from = DATE.format(new Date(data.from));
   // "to" es el primer instante que ya no entra.
   const to = DATE.format(new Date(new Date(data.to).getTime() - 1));
-  const year = / de d{4}$/;
+  const year = / de [0-9]{4}$/;
   // El año se dice una sola vez si es el mismo.
   return `Del ${from.match(year)?.[0] === to.match(year)?.[0] ? from.replace(year, '') : from} al ${to}`;
 }

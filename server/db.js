@@ -1052,6 +1052,7 @@ export function initDb(database = getDb()) {
   seedTaskColumns(database);
   seedClassroomCategories(database);
   migrateNewModuleSettings(database);
+  seedKnownPeople(database);
   migrateRetiredModules(database);
   migrateLegacyQuickLinks(database);
   cleanupNonDefaultSeedInventory(database);
@@ -1477,6 +1478,15 @@ function migrateRetiredModules(database) {
     const next = list.filter(item => !retired.has(String(item)));
     if (next.length !== list.length) update.run(JSON.stringify(next), row.site_code, row.key);
   }
+}
+
+// Apodos confirmados por el equipo que no se parecen al nombre: sin esto el
+// Resumen los cuenta como dos personas.
+function seedKnownPeople(database) {
+  database.prepare(`
+    INSERT INTO person_matches (site_code, name_a, name_b, answer, decided_by, decided_at)
+    VALUES ('NFPT', 'cruz ezequiel fernandez', 'equi', 'misma', 'Equipo TIC', ?) ON CONFLICT(site_code, name_a, name_b) DO NOTHING
+  `).run(nowIso());
 }
 
 function migrateNewModuleSettings(database) {

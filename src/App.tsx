@@ -521,6 +521,9 @@ export function App() {
     setSummary(current => ({ ...target, site: activeSite, opened: current.opened + 1 }));
     setView(next);
   };
+  // Desde el menú, el Resumen arranca siempre igual para todos (el colegio, el año):
+  // si recordara lo último elegido, dos personas verían números distintos con el mismo título.
+  const navigate = (next: ViewKey) => (next === 'resumen' ? openSummary({ scope: 'colegio' }) : setView(next));
   // Una persona elegida en una sede no se arrastra a otra.
   const summaryTarget: WrappedTarget = summary.site === activeSite ? summary : { scope: summary.scope === 'persona' ? 'colegio' : summary.scope };
 
@@ -595,16 +598,16 @@ export function App() {
 
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <Sidebar active={view} onNavigate={setView} onPrefetch={prefetchView} open={menuOpen} onClose={() => setMenuOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} activeSite={activeSite} sites={sites} settings={siteSettings} isSuperadmin={superadmin} access={access} themeProfile={themeProfile} impersonating={impersonating} />
+      <Sidebar active={view} onNavigate={navigate} onPrefetch={prefetchView} open={menuOpen} onClose={() => setMenuOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} activeSite={activeSite} sites={sites} settings={siteSettings} isSuperadmin={superadmin} access={access} themeProfile={themeProfile} impersonating={impersonating} />
       <main className="main main-content">
-        <Topbar consultationMode={effectiveConsultation} onMenu={() => setMenuOpen(true)} onToggleTheme={toggleTheme} activeSite={activeSite} sites={sites} onSiteChange={setActiveSite} user={user} onLogout={handleLogout} onNavigate={setView} onOpenSummary={() => openSummary({ scope: 'yo' })} themeProfile={themeProfile} impersonating={impersonating} onExitImpersonation={exitImpersonation} />
+        <Topbar consultationMode={effectiveConsultation} onMenu={() => setMenuOpen(true)} onToggleTheme={toggleTheme} activeSite={activeSite} sites={sites} onSiteChange={setActiveSite} user={user} onLogout={handleLogout} onNavigate={navigate} onOpenSummary={() => openSummary({ scope: 'yo' })} themeProfile={themeProfile} impersonating={impersonating} onExitImpersonation={exitImpersonation} />
         {/* El `key={view}` remonta este nodo en cada cambio de vista, y con eso
             se redispara la animación de entrada. Sólo hay entrada: sostener el
             árbol viejo para animar la salida agrega espera, y en una app de
             trabajo la espera se siente como lentitud. */}
         <div key={view} className="view-enter">
         <Suspense fallback={<section className="view active"><SkeletonView /></section>}>
-        {view === 'dashboard' && <Dashboard key={activeSite} operator={operator} consultationMode={effectiveConsultation} devices={filteredDevices} counts={counts} agenda={agenda.items} tasks={tasks.items} movements={movements} onNavigate={setView} summaryTitle={canSeeSummaries ? `Resumen de ${sites.find(site => site.siteCode === activeSite)?.nombre || activeSite}` : 'Tu resumen'} onOpenSummary={() => openSummary({ scope: 'colegio' })} onOpenTask={task => { setOpenTaskId(task.id); setView('tasks'); }} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onEdit={setEditingDevice} />}
+        {view === 'dashboard' && <Dashboard key={activeSite} operator={operator} consultationMode={effectiveConsultation} devices={filteredDevices} counts={counts} agenda={agenda.items} tasks={tasks.items} movements={movements} onNavigate={navigate} summaryTitle={canSeeSummaries ? `Resumen de ${sites.find(site => site.siteCode === activeSite)?.nombre || activeSite}` : 'Tu resumen'} onOpenSummary={() => openSummary({ scope: 'colegio' })} onOpenTask={task => { setOpenTaskId(task.id); setView('tasks'); }} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onEdit={setEditingDevice} />}
         {view === 'devices' && <DevicesPage key={activeSite} devices={filteredDevices} consultationMode={effectiveConsultation} operator={operator} onAdd={onAddDevice} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onDelete={onDeleteDevice} onLoanBatch={openLoanBatch} onReturnBatch={onReturnBatch} onImported={() => refresh({ force: true, wait: true })} />}
         {view === 'loans' && <LoansPage key={activeSite} devices={devices} movements={movements} operator={operator} consultationMode={effectiveConsultation} onLend={onLend} onReturn={onReturn} onRelend={onRelend} onLendBatch={onLendBatch} onReturnBatch={onReturnBatch} onProfile={setProfile} initialCode={loanSeed} initialBatch={loanBatchSeed} />}
         {view === 'history' && <HistoryPage key={activeSite} devices={devices} onProfile={setProfile} />}
@@ -631,7 +634,7 @@ export function App() {
         </Suspense>
         </div>
       </main>
-      <MobileNav items={navItems} active={view} onNavigate={setView} onPrefetch={prefetchView} onMore={() => setMenuOpen(open => !open)} menuOpen={menuOpen} themeProfile={themeProfile} />
+      <MobileNav items={navItems} active={view} onNavigate={navigate} onPrefetch={prefetchView} onMore={() => setMenuOpen(open => !open)} menuOpen={menuOpen} themeProfile={themeProfile} />
       <Suspense fallback={null}>
         <AssistantPanel
           onNavigate={next => setView(next as ViewKey)}

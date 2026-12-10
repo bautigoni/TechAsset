@@ -110,8 +110,9 @@ export function listWrappedPeople(siteCode, period = 'anio', now = Date.now()) {
 }
 
 /** key: "u:<id>" o "n:<nombre>" (ver peopleResolver). Null si no hay nadie así. */
-export function buildPersonWrapped(siteCode, key, period = 'anio', now = Date.now()) {
+export function buildPersonWrapped(siteCode, who, period = 'anio', now = Date.now()) {
   const { range, people, allEvents, current, before, head } = readPeriod(siteCode, period, now);
+  const key = people.canonical(who);
   const mine = current.filter(loan => loan.personKey === key);
   const name = people.name(key) || mine.at(-1)?.person || '';
   if (!name || people.unsure(key)) return null;
