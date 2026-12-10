@@ -577,6 +577,41 @@ export function initDb(database = getDb()) {
       used_at TEXT DEFAULT '',
       created_at TEXT
     );
+    -- Conector MCP: apps registradas y conexiones de cada persona. De los
+    -- tokens se guarda solo el hash SHA-256, nunca el valor.
+    CREATE TABLE IF NOT EXISTS mcp_clients (
+      client_id TEXT PRIMARY KEY,
+      client_name TEXT DEFAULT '',
+      redirect_uris_json TEXT DEFAULT '[]',
+      created_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS mcp_connections (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT DEFAULT '',
+      client_id TEXT DEFAULT '',
+      can_write INTEGER DEFAULT 1,
+      access_hash TEXT DEFAULT '',
+      access_expires_at TEXT DEFAULT '',
+      refresh_hash TEXT DEFAULT '',
+      refresh_expires_at TEXT DEFAULT '',
+      created_at TEXT,
+      last_used_at TEXT DEFAULT '',
+      revoked_at TEXT DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_mcp_connections_access ON mcp_connections(access_hash);
+    CREATE INDEX IF NOT EXISTS idx_mcp_connections_refresh ON mcp_connections(refresh_hash);
+    CREATE INDEX IF NOT EXISTS idx_mcp_connections_user ON mcp_connections(user_id);
+    CREATE TABLE IF NOT EXISTS person_matches (
+      site_code TEXT NOT NULL,
+      name_a TEXT NOT NULL,
+      name_b TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      decided_by TEXT DEFAULT '',
+      decided_at TEXT,
+      PRIMARY KEY (site_code, name_a, name_b)
+    );
     CREATE TABLE IF NOT EXISTS notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       site_code TEXT DEFAULT 'NFPT',

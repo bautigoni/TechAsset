@@ -6,6 +6,7 @@ import { MobileNav } from './components/layout/MobileNav';
 import { SkeletonView } from './components/layout/Skeleton';
 import { applyThemeProfile, isSmartProfile, profileForThemeAndStyle, readThemeProfile, saveThemeProfile, variantStyle, THEME_PROFILE_EVENT, type ThemeProfile } from './utils/themeProfile';
 import { getUserPrefs } from './services/userPrefsApi';
+import type { WrappedTarget } from './components/wrapped/useWrappedSource';
 import { lazyView, prefetchView, prefetchViewsWhenIdle } from './utils/lazyView';
 import { Dashboard } from './components/dashboard/Dashboard';
 import { useOperator } from './hooks/useOperator';
@@ -47,6 +48,8 @@ const KnowledgePage = lazyView('knowledge', () => import('./components/knowledge
 const CanvasPage = lazyView('canvas', () => import('./components/canvas/CanvasPage'), 'CanvasPage');
 const RemindersPage = lazyView('reminders', () => import('./components/reminders/RemindersPage'), 'RemindersPage');
 const RequestsPage = lazyView('pedidos', () => import('./components/requests/RequestsPage'), 'RequestsPage');
+const ResumenPage = lazyView('resumen', () => import('./components/wrapped/ResumenPage'), 'ResumenPage');
+const WrappedPage = lazyView('wrapped', () => import('./components/wrapped/WrappedPage'), 'WrappedPage');
 const TenantsDashboard = lazyView('tenants', () => import('./components/settings/TenantsDashboard'), 'TenantsDashboard');
 const UsersByTenantPage = lazyView('adminusers', () => import('./components/settings/UsersByTenantPage'), 'UsersByTenantPage');
 const SettingsPage = lazyView('settings', () => import('./components/settings/SettingsPage'), 'SettingsPage');
@@ -63,6 +66,8 @@ export function App() {
   // Tarea a abrir al entrar a Tareas (la tarjeta "Tu tarea prioritaria" del Inicio).
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const clearOpenTask = useCallback(() => setOpenTaskId(null), []);
+  // Link de un asistente de IA que se está conectando: al entrar se vuelve ahí.
+  const [loginNext] = useState(() => readLoginNextFromUrl());
   const [authMode, setAuthMode] = useState<'landing' | 'login' | 'register'>(() => readAuthModeFromUrl());
   const [search, setSearch] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,7 +128,7 @@ export function App() {
     // y encima los dispositivos ni empezaban a pedirse hasta que ese terminaba.
     // No guarda credenciales: la cookie sigue siendo la única llave, así que si
     // la sesión ya no vale el servidor la rechaza igual y esto se cae al login.
-    const cache = readSessionCache();
+    const cache = loginNext ? null : readSessionCache();
     if (cache) {
       aplicarSesion(cache.user, cache.sites);
       setAuthLoading(false);
@@ -131,6 +136,10 @@ export function App() {
 
     getAuthSession()
       .then(session => {
+        if (session.authenticated && loginNext) {
+          window.location.replace(loginNext);
+          return;
+        }
         if (session.authenticated && session.user && session.sites?.length) {
           aplicarSesion(session.user, session.sites);
           writeSessionCache(session.user, session.sites);
@@ -505,6 +514,16 @@ export function App() {
     setLoanBatchSeed(undefined);
   }, [view]);
 
+  // Resumen del colegio o de una persona. Wrapped es el mismo en pantallas, y al
+  // cerrarlo se vuelve al Resumen.
+  const [summary, setSummary] = useState<WrappedTarget & { site?: string; opened: number }>(() => ({ scope: /\/wrapped\/?$/i.test(window.location.pathname) ? 'yo' : 'colegio', opened: 0 }));
+  const openSummary = (target: WrappedTarget, next: 'resumen' | 'wrapped' = 'resumen') => {
+    setSummary(current => ({ ...target, site: activeSite, opened: current.opened + 1 }));
+    setView(next);
+  };
+  // Una persona elegida en una sede no se arrastra a otra.
+  const summaryTarget: WrappedTarget = summary.site === activeSite ? summary : { scope: summary.scope === 'persona' ? 'colegio' : summary.scope };
+
   const openLoanBatch = (etiquetas: string[]) => {
     setLoanBatchSeed(current => ({ etiquetas, nonce: (current?.nonce || 0) + 1 }));
     setView('loans');
@@ -525,6 +544,7 @@ export function App() {
     const home = sites.find(site => site.isDefault) || sites[0];
     if (home) setActiveSite(home.siteCode);
   };
+  const canSeeSummaries = isViewEnabled('analytics', siteSettings) && canViewModule(access, 'analytics', TOGGLEABLE_KEYS);
   const navItems = visibleNavItems(siteSettings, superadmin, access);
   const navKeys = navItems.map(item => item.key).join(',');
 
@@ -552,10 +572,15 @@ export function App() {
         </Suspense>
       );
     }
-    return <Suspense fallback={null}><LoginPage mode={authMode} onMode={mode => {
+    return <Suspense fallback={null}><LoginPage mode={authMode} next={loginNext} onMode={mode => {
       setAuthMode(mode);
       window.history.replaceState(null, '', mode === 'landing' ? '/' : `/${mode}`);
     }} onReady={session => {
+      if (loginNext) {
+        writeSessionCache(session.user, session.sites);
+        window.location.replace(loginNext);
+        return;
+      }
       setUser(session.user);
       setOperator(session.user.nombre || session.user.email);
       setSites(session.sites);
@@ -572,19 +597,19 @@ export function App() {
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <Sidebar active={view} onNavigate={setView} onPrefetch={prefetchView} open={menuOpen} onClose={() => setMenuOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} activeSite={activeSite} sites={sites} settings={siteSettings} isSuperadmin={superadmin} access={access} themeProfile={themeProfile} impersonating={impersonating} />
       <main className="main main-content">
-        <Topbar consultationMode={effectiveConsultation} onMenu={() => setMenuOpen(true)} onToggleTheme={toggleTheme} activeSite={activeSite} sites={sites} onSiteChange={setActiveSite} user={user} onLogout={handleLogout} onNavigate={setView} themeProfile={themeProfile} impersonating={impersonating} onExitImpersonation={exitImpersonation} />
+        <Topbar consultationMode={effectiveConsultation} onMenu={() => setMenuOpen(true)} onToggleTheme={toggleTheme} activeSite={activeSite} sites={sites} onSiteChange={setActiveSite} user={user} onLogout={handleLogout} onNavigate={setView} onOpenSummary={() => openSummary({ scope: 'yo' })} themeProfile={themeProfile} impersonating={impersonating} onExitImpersonation={exitImpersonation} />
         {/* El `key={view}` remonta este nodo en cada cambio de vista, y con eso
             se redispara la animación de entrada. Sólo hay entrada: sostener el
             árbol viejo para animar la salida agrega espera, y en una app de
             trabajo la espera se siente como lentitud. */}
         <div key={view} className="view-enter">
         <Suspense fallback={<section className="view active"><SkeletonView /></section>}>
-        {view === 'dashboard' && <Dashboard key={activeSite} operator={operator} consultationMode={effectiveConsultation} devices={filteredDevices} counts={counts} agenda={agenda.items} tasks={tasks.items} movements={movements} onNavigate={setView} onOpenTask={task => { setOpenTaskId(task.id); setView('tasks'); }} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onEdit={setEditingDevice} />}
+        {view === 'dashboard' && <Dashboard key={activeSite} operator={operator} consultationMode={effectiveConsultation} devices={filteredDevices} counts={counts} agenda={agenda.items} tasks={tasks.items} movements={movements} onNavigate={setView} summaryTitle={canSeeSummaries ? `Resumen de ${sites.find(site => site.siteCode === activeSite)?.nombre || activeSite}` : 'Tu resumen'} onOpenSummary={() => openSummary({ scope: 'colegio' })} onOpenTask={task => { setOpenTaskId(task.id); setView('tasks'); }} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onEdit={setEditingDevice} />}
         {view === 'devices' && <DevicesPage key={activeSite} devices={filteredDevices} consultationMode={effectiveConsultation} operator={operator} onAdd={onAddDevice} onLoan={openLoanFlow} onReturn={returnFromTable} onProfile={setProfile} onDelete={onDeleteDevice} onLoanBatch={openLoanBatch} onReturnBatch={onReturnBatch} onImported={() => refresh({ force: true, wait: true })} />}
         {view === 'loans' && <LoansPage key={activeSite} devices={devices} movements={movements} operator={operator} consultationMode={effectiveConsultation} onLend={onLend} onReturn={onReturn} onRelend={onRelend} onLendBatch={onLendBatch} onReturnBatch={onReturnBatch} onProfile={setProfile} initialCode={loanSeed} initialBatch={loanBatchSeed} />}
         {view === 'history' && <HistoryPage key={activeSite} devices={devices} onProfile={setProfile} />}
         {view === 'inventory' && <InventoryPage key={activeSite} devices={filteredDevices} consultationMode={effectiveConsultation} onProfile={setProfile} onRefreshDevices={() => refresh({ force: true, wait: true })} />}
-        {view === 'analytics' && <AnalyticsPage key={activeSite} devices={devices} onRefresh={refresh} />}
+        {view === 'analytics' && <AnalyticsPage key={activeSite} devices={devices} canEdit={!effectiveConsultation && (access.admin || access.edit.has('*') || access.edit.has('analytics'))} onRefresh={refresh} onOpenSummary={() => openSummary({ scope: 'colegio' })} />}
         {view === 'agenda' && <AgendaPage key={activeSite} items={agenda.items} olderHidden={agenda.olderHidden} onLoadOlder={agenda.loadOlder} consultationMode={effectiveConsultation} onSave={agenda.save} onDelete={agenda.remove} onTask={createTaskFromAgenda} onRefresh={agenda.refresh} />}
         {view === 'schedules' && <SchedulesPage key={activeSite} consultationMode={effectiveConsultation} />}
         {view === 'tasks' && <TasksPage key={activeSite} tasks={tasks.items} kpis={tasks.kpis} operator={operator} consultationMode={effectiveConsultation} onSave={tasks.save} onMove={(id: string, state: TaskState, columnId?: number | null) => tasks.move(id, state, columnId)} onDelete={tasks.remove} onRefresh={tasks.refresh} openTaskId={openTaskId} onOpenTaskHandled={clearOpenTask} />}
@@ -598,6 +623,8 @@ export function App() {
         {view === 'canvas' && <CanvasPage key={activeSite} consultationMode={effectiveConsultation} />}
         {view === 'reminders' && <RemindersPage key={activeSite} consultationMode={effectiveConsultation} />}
         {view === 'pedidos' && <RequestsPage />}
+        {view === 'resumen' && <ResumenPage key={`${activeSite}-${summary.opened}`} initial={summaryTarget} canSeeOthers={canSeeSummaries} siteName={sites.find(site => site.siteCode === activeSite)?.nombre || activeSite} onPresentation={target => openSummary(target, 'wrapped')} />}
+        {view === 'wrapped' && <WrappedPage key={`${activeSite}-${summary.opened}`} initial={summaryTarget} canSeeOthers={canSeeSummaries} siteName={sites.find(site => site.siteCode === activeSite)?.nombre || activeSite} onClose={openSummary} />}
         {view === 'tenants' && superadmin && <TenantsDashboard activeSite={activeSite} onSwitch={setActiveSite} onChanged={refreshSessionSites} />}
         {view === 'adminusers' && superadmin && <UsersByTenantPage consultationMode={effectiveConsultation} />}
         {view === 'settings' && <SettingsPage operator={operator} setOperator={setOperator} consultationMode={effectiveConsultation} setConsultationMode={setConsultationMode} siteRole={currentRole} roleReadOnly={roleReadOnly} sync={sync} user={user} sites={sites} onSitesChanged={refreshSessionSites} onModulesChanged={reloadSiteSettings} />}
@@ -676,7 +703,7 @@ function readSiteFromUrl() {
 
 function readViewFromUrl(): ViewKey | null {
   const view = window.location.pathname.match(/^\/sede\/[^/]+\/([^/]+)/i)?.[1] as ViewKey | undefined;
-  const allowed: ViewKey[] = ['dashboard', 'devices', 'loans', 'history', 'inventory', 'analytics', 'agenda', 'schedules', 'tasks', 'reminders', 'canvas', 'pettycash', 'classrooms', 'tickets', 'knowledge', 'suggestions', 'tools', 'quickaccess', 'pedidos', 'assistant', 'tenants', 'adminusers', 'settings'];
+  const allowed: ViewKey[] = ['dashboard', 'devices', 'loans', 'history', 'inventory', 'analytics', 'agenda', 'schedules', 'tasks', 'reminders', 'canvas', 'pettycash', 'classrooms', 'tickets', 'knowledge', 'suggestions', 'tools', 'quickaccess', 'pedidos', 'resumen', 'wrapped', 'assistant', 'tenants', 'adminusers', 'settings'];
   return view && allowed.includes(view) ? view : null;
 }
 
@@ -685,6 +712,13 @@ function readAuthModeFromUrl(): 'landing' | 'login' | 'register' {
   if (path === '/login') return 'login';
   if (path === '/register') return 'register';
   return 'landing';
+}
+
+// Solo la pantalla de permiso del conector: cualquier otra dirección se ignora.
+function readLoginNextFromUrl() {
+  if (window.location.pathname.toLowerCase() !== '/login') return '';
+  const next = new URLSearchParams(window.location.search).get('next') || '';
+  return /^\/oauth\/authorize\?/.test(next) ? next : '';
 }
 
 function isTypingTarget(target: HTMLElement | null) {

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { requireSite } from '../services/siteContext.service.js';
+import { canEditModule, canViewModule, requireSite } from '../services/siteContext.service.js';
+import { WRAPPED_PERIODS, buildPersonWrapped, buildSiteWrapped, listWrappedPeople } from '../services/wrapped.service.js';
+import { DOUBT_ANSWERS, answerDoubt, peopleDoubts } from '../services/wrappedPeople.service.js';
 import { getMergedDevices } from '../services/deviceInventory.service.js';
 import { decorateDevicesWithLifecycle } from '../services/lifecycle.service.js';
 
@@ -298,6 +300,45 @@ analyticsRouter.get('/analytics/parque', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+// Wrapped: el propio lo ve cualquiera; el del colegio y el de otra persona, quien
+// ve Analítica.
+const wrappedPeriod = req => (WRAPPED_PERIODS.includes(req.query.periodo) ? req.query.periodo : 'anio');
+const NO_ANALYTICS = { ok: false, error: 'Tu rol solo ve su propio Wrapped.' };
+analyticsRouter.get('/wrapped', (req, res) => {
+  const siteCode = requireSite(req);
+  const self = `u:${req.user.id}`;
+  const who = String(req.query.quien || 'yo');
+  if (who !== 'yo' && who !== self && !canViewModule(req, 'analytics', siteCode)) return res.status(403).json(NO_ANALYTICS);
+  if (who === 'colegio') return res.json({ ok: true, wrapped: buildSiteWrapped(siteCode, wrappedPeriod(req)) });
+  const wrapped = buildPersonWrapped(siteCode, who === 'yo' ? self : who, wrappedPeriod(req));
+  if (!wrapped) return res.status(404).json({ ok: false, error: 'No hay nada de esa persona en este período.' });
+  res.json({ ok: true, wrapped: { ...wrapped, isYou: who === 'yo' || who === self } });
+});
+
+analyticsRouter.get('/wrapped/personas', (req, res) => {
+  const siteCode = requireSite(req);
+  if (!canViewModule(req, 'analytics', siteCode)) return res.status(403).json(NO_ANALYTICS);
+  res.json({ ok: true, items: listWrappedPeople(siteCode, wrappedPeriod(req)) });
+});
+
+// "¿Son la misma persona?": los nombres parecidos que nadie aclaró todavía.
+const NO_ANSWER = { ok: false, error: 'Tu rol no puede aclarar nombres.' };
+analyticsRouter.get('/wrapped/dudas', (req, res) => {
+  const siteCode = requireSite(req);
+  if (!canEditModule(req, 'analytics', siteCode)) return res.status(403).json(NO_ANSWER);
+  res.json({ ok: true, items: peopleDoubts(siteCode) });
+});
+
+analyticsRouter.post('/wrapped/dudas', (req, res) => {
+  const siteCode = requireSite(req);
+  if (!canEditModule(req, 'analytics', siteCode)) return res.status(403).json(NO_ANSWER);
+  const answer = String(req.body?.respuesta || '');
+  if (answer && !DOUBT_ANSWERS.includes(answer)) return res.status(400).json({ ok: false, error: 'Esa respuesta no existe.' });
+  const saved = answerDoubt(siteCode, String(req.body?.a || ''), String(req.body?.b || ''), answer, req.user.nombre || req.user.email);
+  if (!saved) return res.status(404).json({ ok: false, error: 'Esos nombres ya no están en los préstamos.' });
+  res.json({ ok: true, items: peopleDoubts(siteCode) });
 });
 
 analyticsRouter.get('/analytics', (req, res) => {

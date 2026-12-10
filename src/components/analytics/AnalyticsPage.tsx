@@ -6,6 +6,7 @@ import { Button } from '../layout/Button';
 import { SkeletonLine } from '../layout/Skeleton';
 import { ChartCard, type ChartSize, type ChartType } from './ChartCard';
 import { ParqueSection } from './ParqueSection';
+import { SamePersonCard } from './SamePersonCard';
 
 type RangePreset = 'week' | 'month' | 'quarter' | 'year' | 'all';
 
@@ -21,7 +22,7 @@ function toIsoDate(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
-export function AnalyticsPage({ devices }: { devices: Device[]; onRefresh?: () => Promise<unknown> | void }) {
+export function AnalyticsPage({ devices, canEdit, onOpenSummary }: { devices: Device[]; canEdit: boolean; onRefresh?: () => Promise<unknown> | void; onOpenSummary: () => void }) {
   const [preset, setPreset] = useState<RangePreset>('year');
   const today = useMemo(() => toIsoDate(new Date()), []);
   const [data, setData] = useState<AnalyticsResponse | null>(null);
@@ -104,8 +105,11 @@ export function AnalyticsPage({ devices }: { devices: Device[]; onRefresh?: () =
         {loading
           ? <SkeletonLine width={190} height={13} />
           : <span className="muted">{`${summary?.totalPrestamos ?? 0} préstamos en el período`}</span>}
+        <Button className="analytics-summary-btn" onClick={onOpenSummary}>Ver el resumen</Button>
         <Button variant="primary" disabled={loading} onClick={() => void load()}>{loading ? 'Actualizando...' : 'Recargar'}</Button>
       </div>
+
+      {canEdit && <SamePersonCard />}
 
       <section className="card analytics-filter-card">
         <div className="card-head"><h3>Período</h3></div>

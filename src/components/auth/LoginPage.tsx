@@ -40,8 +40,10 @@ function translateGoogleError(slug: string): string {
   }
 }
 
-export function LoginPage({ mode, onMode, onReady }: {
+export function LoginPage({ mode, next = '', onMode, onReady }: {
   mode: AuthMode;
+  /** Adónde volver después de entrar (la pantalla de permiso de un asistente de IA). */
+  next?: string;
   onMode: (mode: AuthMode) => void;
   onReady: (session: { user: AuthUser; sites: SiteInfo[] }) => void;
 }) {
@@ -79,7 +81,7 @@ export function LoginPage({ mode, onMode, onReady }: {
   }, []);
 
   const loginWithGoogle = () => {
-    window.location.href = '/api/auth/google/login';
+    window.location.href = `/api/auth/google/login${next ? `?next=${encodeURIComponent(next)}` : ''}`;
   };
 
   const submitLogin = async (event: React.FormEvent) => {
@@ -199,7 +201,7 @@ export function LoginPage({ mode, onMode, onReady }: {
       <form className="auth-panel" onSubmit={activeMode === 'register' ? submitRegister : submitLogin}>
         <div className="auth-heading">
           <h1>{activeMode === 'register' ? 'Crear cuenta' : 'Ingresar'}</h1>
-          <p>{activeMode === 'register' ? 'Necesitás un código de invitación de tu administrador.' : 'Usá tu mail autorizado para tu sede.'}</p>
+          <p>{activeMode === 'register' ? 'Necesitás un código de invitación de tu administrador.' : next ? 'Entrá con tu cuenta para conectar el asistente de IA.' : 'Usá tu mail autorizado para tu sede.'}</p>
         </div>
 
         <div className="auth-switch t-tabs" role="tablist" ref={authPill.ref}>

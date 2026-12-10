@@ -397,6 +397,11 @@
   cursor: pointer;
   text-align: left;
 }
+.account-menu-action.account-menu-action.is-plain {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text);
+}
 
 .compact-select {
   width: auto;

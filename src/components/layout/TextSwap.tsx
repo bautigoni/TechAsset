@@ -23,7 +23,12 @@ export function TextSwap({ children }: { children: string }) {
 
   useEffect(() => {
     pendingRef.current = children;
-    if (children === shown) return;
+    if (children === shown) {
+      // Volvió al texto de antes sin terminar de salir ("Recargar" → "Recargando…" →
+      // "Recargar" en menos de SWAP_MS): sin esto el botón quedaba en blanco.
+      setPhase(current => (current === 'is-exit' ? '' : current));
+      return;
+    }
 
     setPhase('is-exit');
     window.clearTimeout(timerRef.current);

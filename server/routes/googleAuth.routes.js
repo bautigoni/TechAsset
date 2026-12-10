@@ -19,6 +19,11 @@ export const googleAuthRouter = Router();
 
 const STATE_COOKIE = 'techasset_google_state';
 const SITE_COOKIE = 'techasset_google_site';
+const NEXT_COOKIE = 'techasset_google_next';
+
+// Adónde volver después de entrar. Solo la pantalla de permiso del conector MCP:
+// aceptar cualquier dirección sería una redirección abierta.
+const safeNext = value => (/^\/oauth\/authorize\?/.test(String(value || '')) ? String(value) : '');
 
 function isSecureCookie() {
   // En prod la app vive detrás de HTTPS (Caddy), mandamos secure=true.
@@ -57,6 +62,9 @@ googleAuthRouter.get('/auth/google/login', (req, res) => {
   };
   res.cookie(STATE_COOKIE, state, cookieOpts);
   if (requestedSite) res.cookie(SITE_COOKIE, requestedSite, cookieOpts);
+  const next = safeNext(req.query.next);
+  if (next) res.cookie(NEXT_COOKIE, next, cookieOpts);
+  else res.clearCookie(NEXT_COOKIE, { path: '/' });
   res.redirect(buildAuthUrl(state));
 });
 
@@ -76,10 +84,12 @@ googleAuthRouter.get(['/auth/callback/google', '/auth/google/callback'], async (
   const incomingState = String(req.query.state || '').trim();
   const cookieState = String(req.cookies?.[STATE_COOKIE] || '');
   const siteCookie = normalizeSiteCode(req.cookies?.[SITE_COOKIE] || '');
+  const next = safeNext(req.cookies?.[NEXT_COOKIE]);
 
   // Limpiar cookies de estado siempre, exitoso o no.
   res.clearCookie(STATE_COOKIE, { path: '/' });
   res.clearCookie(SITE_COOKIE, { path: '/' });
+  res.clearCookie(NEXT_COOKIE, { path: '/' });
 
   if (!code) return res.redirect('/login?error=google_no_code');
   if (!incomingState || incomingState !== cookieState) return res.redirect('/login?error=google_bad_state');
@@ -136,6 +146,8 @@ googleAuthRouter.get(['/auth/callback/google', '/auth/google/callback'], async (
     // No romper el login si el log falla.
     console.warn('[google-auth] audit log failed:', err?.message || err);
   }
+
+  if (next) return res.redirect(next);
 
   // Redirigir a la sede correspondiente (la del cookie o la default del user).
   const fresh = getDb().prepare('SELECT site_code FROM user_sites WHERE user_id=? AND activo=1 ORDER BY is_default DESC, site_code LIMIT 1').get(user.id);

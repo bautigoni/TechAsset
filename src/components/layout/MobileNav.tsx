@@ -8,7 +8,7 @@ const MAX_SLOTS = 4;
 
 // Bottom nav flotante del Tema B (solo mobile, ver nav-smart.css).
 // En el tema clásico no renderiza nada, igual que siempre.
-export function MobileNav({ items, active, onNavigate, onPrefetch, onMore, menuOpen = false, themeProfile = 'classic' }: {
+export function MobileNav({ items: allItems, active, onNavigate, onPrefetch, onMore, menuOpen = false, themeProfile = 'classic' }: {
   items: NavItem[];
   active: ViewKey;
   onNavigate: (view: ViewKey) => void;
@@ -17,6 +17,8 @@ export function MobileNav({ items, active, onNavigate, onPrefetch, onMore, menuO
   menuOpen?: boolean;
   themeProfile?: ThemeProfile;
 }) {
+  // El Resumen se mira cada tanto: en la barra van las secciones de todos los días.
+  const items = allItems.filter(item => item.key !== 'resumen');
   if (!hasVariantNav(themeProfile) || items.length === 0) return null;
 
   const hasMore = items.length > MAX_SLOTS;

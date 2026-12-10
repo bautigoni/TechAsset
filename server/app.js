@@ -38,6 +38,7 @@ import { knowledgeRouter } from './routes/knowledge.routes.js';
 import { canvasRouter } from './routes/canvas.routes.js';
 import { historyRouter } from './routes/history.routes.js';
 import { changeRequestsAdminRouter, changeRequestsRouter } from './routes/changeRequests.routes.js';
+import { mcpConnectionsRouter, mcpRouter } from './routes/mcp.routes.js';
 import { invalidateDeviceInventoryCache } from './services/deviceInventory.service.js';
 import { authMiddleware, getUserSession, invalidateSessionCache, isSuperadmin, normalizeSiteCode, requireEditor, requireModuleEditor } from './services/siteContext.service.js';
 
@@ -104,6 +105,8 @@ app.use('/api', changeRequestsAdminRouter);
 // Mudanza de servidor (solo con IMPORT_TOKEN): recibe los adjuntos en un .tar.gz.
 app.use('/api', importArchiveRouter);
 app.use('/', publicCalendarRouter);
+// Conector MCP de Tareas (asistentes de IA): /mcp, /oauth y /.well-known, con su propio token.
+app.use('/', mcpRouter);
 app.use('/api', authMiddleware);
 // El operador de cada movimiento es quien tiene la sesión, no lo que diga el
 // body: antes el historial registraba cualquier nombre que mandara el cliente.
@@ -133,6 +136,8 @@ app.use('/api', remindersRouter);
 // Pedidos de cambios: abierto a toda cuenta con sesión, sin importar el rol en la
 // sede, así que va antes de requireEditor.
 app.use('/api', changeRequestsRouter);
+// Conexiones MCP de cada persona: son suyas, así que tampoco dependen del rol.
+app.use('/api', mcpConnectionsRouter);
 // Base de conocimiento y canvas: estaban programados pero sin montar. Chequean
 // canViewModule/canEditModule adentro; en el front son módulos que cada sede prende.
 app.use('/api', knowledgeRouter);

@@ -16,7 +16,8 @@ const APP_MAP = `MAPA DE TECHASSET (menú de la izquierda; en el celular, barra 
 - Préstamos: prestar y devolver (con lector de código o a mano), escaneo continuo de varios equipos con un solo formulario de persona/rol/ubicación/motivo, grilla por tipo de equipo, cartelitos para alumnos.
 - Historial: todos los movimientos con búsqueda, filtros y paginado.
 - Inventario TIC: recursos maker y stock de componentes por categoría, con foto y ficha.
-- Analítica: métricas de préstamos y uso.
+- Resumen: informe formal del año, los últimos 3 meses o el mes (préstamos, equipos más prestados, quiénes más pidieron, horarios, equipo TIC, incidencias). Hay uno del colegio y uno por persona; cada uno ve el suyo, y los demás quien ve Analítica. Se entra desde el menú, el Dashboard, Analítica o la cuenta ("Tu resumen"). "Ver como presentación" muestra lo mismo en pantallas animadas con música (Wrapped).
+- Analítica: métricas de préstamos y uso. Arriba, "¿Son la misma persona?" pregunta por nombres parecidos de los préstamos.
 - Agenda TIC: actividades por día y horario (estados Pendiente, Entregado, Realizado, Cancelado), próxima actividad.
 - Horarios: horarios docentes y recreos por grupo.
 - Tareas TIC: tablero con columnas, tareas de equipo y privadas, responsables, turno, subtareas, comentarios, selección múltiple.
@@ -31,7 +32,7 @@ const APP_MAP = `MAPA DE TECHASSET (menú de la izquierda; en el celular, barra 
 - Accesos rápidos: links institucionales y descargas.
 - Asistente: el botón del asistente de IA abre un chat (con voz) que consulta equipos, préstamos, tareas y agenda, y puede registrar préstamos, devoluciones, tareas y eventos.
 - Campana de notificaciones arriba; selector de sede (NFPT, NFND) arriba.
-- Configuración: perfil y tema (oscuro/claro y estilos), modo consulta, usuarios y roles de la sede, módulos que se prenden o apagan por sede, mail, logo de la sede.
+- Configuración: perfil y tema (oscuro/claro y estilos), modo consulta, usuarios y roles de la sede, módulos que se prenden o apagan por sede, mail, logo de la sede, "Conectar un asistente de IA" (Claude, ChatGPT u otro lee, crea y edita las Tareas TIC con la cuenta de cada persona, por MCP; no puede borrar).
 - Pedidos de cambios: esta misma sección. Los pedidos enviados los puede leer cualquier cuenta.`;
 
 const SYSTEM_PROMPT = `Sos el asistente de «Pedidos de cambios» de TechAsset, la app con la que el equipo TIC de un colegio maneja equipos, préstamos, aulas, tareas y agenda. Una persona te cuenta algo que quiere cambiar, agregar o que no le funciona. Tu trabajo es entender exactamente qué quiere, con las preguntas justas, y dejarlo escrito para que el equipo lo pueda construir sin volver a preguntarle.

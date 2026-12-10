@@ -17,7 +17,7 @@ import { useMountTransition } from '../../hooks/useMountTransition';
  * accesos rápidos, notificaciones y la cuenta. El tema pasó adentro del menú de
  * la cuenta, que es donde se lo busca.
  */
-export function Topbar({ consultationMode, onMenu, onToggleTheme, activeSite = 'NFPT', sites = [], onSiteChange, user, onLogout, onNavigate, themeProfile = 'classic', impersonating = false, onExitImpersonation }: {
+export function Topbar({ consultationMode, onMenu, onToggleTheme, activeSite = 'NFPT', sites = [], onSiteChange, user, onLogout, onNavigate, onOpenSummary, themeProfile = 'classic', impersonating = false, onExitImpersonation }: {
   consultationMode: boolean;
   onMenu: () => void;
   onToggleTheme: () => void;
@@ -27,6 +27,7 @@ export function Topbar({ consultationMode, onMenu, onToggleTheme, activeSite = '
   user?: AuthUser | null;
   onLogout?: () => void | Promise<void>;
   onNavigate?: (view: ViewKey) => void;
+  onOpenSummary?: () => void;
   themeProfile?: ThemeProfile;
   impersonating?: boolean;
   onExitImpersonation?: () => void;
@@ -127,6 +128,7 @@ export function Topbar({ consultationMode, onMenu, onToggleTheme, activeSite = '
           <button type="button" className={oscuro ? '' : 'is-active'} aria-pressed={!oscuro} onClick={() => { if (oscuro) onToggleTheme(); }}>Claro</button>
         </div>
       </div>
+      <button type="button" className="account-menu-action is-plain" onClick={() => { setAccountOpen(false); onOpenSummary?.(); }}>Tu resumen</button>
       <button type="button" className="account-menu-action" onClick={() => void onLogout?.()}>Cerrar sesión</button>
     </div>
   ) : null;

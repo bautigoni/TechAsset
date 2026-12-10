@@ -29,7 +29,7 @@ button,input,textarea,select{font:inherit}
 .topbar h2{margin:0 0 4px;font-size:28px}.topbar p{margin:0;color:var(--muted)}
 .view{display:none;padding:18px 22px 28px}.view.active{display:block}
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:18px}.stats-grid.stats-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-card,.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius)}.stat-card{padding:18px}.stat-card span{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}.stat-card strong{font-size:34px}
-.panel.two-col{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-bottom:16px;align-items:start}.panel.settings-single{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:16px}.card{padding:18px}.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.card-head h3{margin:0}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stack{display:grid;gap:12px}
+.panel.two-col{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-bottom:16px;align-items:start}.panel.settings-single{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:16px}.card{padding:18px}.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.card-head h3{margin:0}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stack{display:grid;gap:12px}
 label{display:block;margin-bottom:6px;font-size:13px;color:var(--muted)}.input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--panel-2);color:var(--text)}.input:focus{outline:none;border-color:var(--blue)}
 .btn{border:none;border-radius:12px;padding:11px 14px;cursor:pointer;color:#fff}.btn-block{width:100%}.btn-primary{background:var(--blue)}.btn-success{background:var(--green)}.btn-secondary{background:var(--panel-2);border:1px solid var(--border);color:var(--text)}
 .btn:disabled,.batch-remove:disabled{opacity:.45;cursor:not-allowed;filter:none}
@@ -5196,3 +5196,15 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
    tema claro con el texto ya oscuro encima ("El canvas esta vacio" ilegible). */
 .infinite-canvas{background-color:var(--panel-2);background-image:radial-gradient(circle,color-mix(in srgb,var(--blue) 28%,transparent) 1px,transparent 1px)}
 .canvas-node>a{color:var(--blue)}
+/* Configuración → Conectar un asistente de IA (MCP) */
+.ai-connect-label{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--text)}
+.ai-connect-copy{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ai-connect-copy code{flex:1 1 240px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--panel-2);font-size:13px;overflow-wrap:anywhere;user-select:all}
+.ai-connect-steps{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.45}
+.ai-connect-list{list-style:none;margin:0;padding:0}
+.ai-connect-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+.ai-connect-list li>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.ai-connect-list .btn{flex:none}
+.ai-connect-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px) auto;gap:12px;align-items:end;margin-top:10px}
+.ai-connect-form label{margin:0}
+@media (max-width:720px){.ai-connect-form{grid-template-columns:minmax(0,1fr)}}

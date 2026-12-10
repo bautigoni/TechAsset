@@ -89,6 +89,24 @@ Todo dato operativo (dispositivos, préstamos, tareas, agenda, aulas, inventario
 - Deshacer con Rehacer: `undoableToast({ message, undo, redo })` en `layout/Feedback.tsx` (Deshacer → "Rehacer" → Deshacer, sin límite). Lo usan mover una tarea entre columnas, quitar una subtarea y borrar equipos (uno o en lote). Toda acción nueva con Deshacer va por ahí.
 - Notas internas tipo chat / Traspaso TIC: `internal_notes` table + `/api/internal-notes` CRUD. Renderizado en la tab "Traspaso TIC" dentro de `TasksPage`.
 
+- Toda la lógica vive en `server/services/tasks.service.js` (permisos de privadas, historial, avisos, alta duplicada); `tasks.routes.js` y el conector MCP solo la llaman. Una regla nueva va ahí, no en la ruta.
+
+### Conector MCP (asistentes de IA)
+
+- `POST /mcp`: servidor MCP sin estado (`@modelcontextprotocol/sdk`), un servidor por pedido. Herramientas en `server/services/mcp/tools.js`: `contexto_tareas`, `listar_tareas`, `ver_tarea`, `crear_tarea`, `editar_tarea`, `comentar_tarea`, `agregar_subtarea`, `editar_subtarea`. **No hay borrar, a propósito.**
+- Dos maneras de conectarse (`server/services/mcp/auth.service.js`): OAuth con PKCE y registro dinámico (`/.well-known/*`, `/oauth/*` en `server/routes/mcp.routes.js`, pantalla de permiso en `mcp/pages.js`) o un código personal de Configuración → "Conectar un asistente de IA". En la base solo quedan hashes (`mcp_clients`, `mcp_connections`).
+- Los permisos se leen en cada llamada de la cuenta de la persona (sede, rol, privadas): desactivarla o desconectar el asistente corta en el momento. El token MCP no sirve para `/api`.
+- Sin sesión, `/oauth/authorize` manda a `/login?next=…`; `next` solo acepta `/oauth/authorize?…` (App, LoginPage y Google). El SW no toca `/oauth`, `/mcp` ni `/.well-known`.
+- La pantalla de permiso necesita `Referrer-Policy: same-origin`: con `no-referrer` el navegador manda `Origin: null` y se rechaza.
+
+## Resumen y Wrapped
+
+- Hay uno por persona y uno por colegio (sede), con los mismos datos en dos vistas (`src/components/wrapped/`, comparten `useWrappedSource.ts` y `wrappedText.ts`): `resumen` (`ResumenPage`, informe formal y lo que se ve primero: menú lateral, tarjeta del Dashboard, Analítica y cuenta → "Tu resumen") y `wrapped` (`WrappedPage`, pantallas animadas con música, desde "Ver como presentación"; al terminar o cerrar vuelve al Resumen de lo mismo). El propio lo ve cualquiera; el del colegio y el de otra persona, quien ve Analítica.
+- `GET /api/wrapped?quien=yo|colegio|<clave>&periodo=anio|trimestre|mes` y `GET /api/wrapped/personas` (`server/services/wrapped.service.js`), en hora argentina. En enero y febrero "año" es el que terminó. Las tareas privadas no se cuentan nunca.
+- Quién es quién: `wrappedPeople.service.js` une los nombres escritos a mano entre sí y con las cuentas de la sede (claves `u:<id>` / `n:<nombre>`).
+- Se junta solo lo claro (mismo nombre en otro orden, "Ana Pérez"/"Ana María Pérez", "Micaela"/"Micaela física") y solo si no hay otra persona con la que confundirse. Lo parecido se pregunta en Analítica (`SamePersonCard`, `GET/POST /api/wrapped/dudas`, tabla `person_matches` por sede); un nombre que puede ser de varias personas no entra en los rankings hasta que alguien lo aclare.
+- Pantallas: `wrappedSlides.tsx`; fondo animado con WebGL (`WrappedBackground.tsx`: seis dibujos y cuatro paletas, pulsa con la música; sin WebGL queda el fijo de `wrapped.css`); música generada con Web Audio (`wrappedMusic.ts`). Con `prefers-reduced-motion` no anima ni avanza solo.
+
 ## Próxima agenda
 
 Se calcula en el front (`NowPanel.tsx` del dashboard y `AgendaPage.tsx`, no hay endpoint): actividad en curso (Entregado/Pendiente y horario actual entre `desde`/`hasta`), si no la próxima del día, si no la próxima de la semana. Cancelado/Realizado nunca aparecen como próxima.

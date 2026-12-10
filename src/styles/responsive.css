@@ -422,7 +422,8 @@ body.mobile-menu-open {
     gap: 6px;
     flex: 1;
     min-width: 0;
-    overflow: hidden;
+    /* Sin recorte: de acá cuelga el menú de la cuenta. */
+    overflow: visible;
     order: unset !important;
   }
 

@@ -1,5 +1,5 @@
 /* TechAsset service worker - shell cache + estrategia por tipo de request. */
-const CACHE = 'techasset-shell-v3';
+const CACHE = 'techasset-shell-v4';
 const SHELL = ['/manifest.webmanifest', '/favicon.png', '/techasset-logo.svg'];
 
 self.addEventListener('install', (event) => {
@@ -21,6 +21,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Conexión de asistentes de IA: páginas del server, no son la app (no pueden quedar como shell).
+  if (/^\/(oauth|mcp|\.well-known)(\/|$)/.test(url.pathname)) return;
 
   // API: network-first (datos siempre frescos; sin cache offline para no servir viejo).
   if (url.pathname.startsWith('/api/')) {

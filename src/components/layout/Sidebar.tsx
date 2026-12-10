@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarDays,
   Clock3,
+  FileText,
   ClipboardCheck,
   Gauge,
   History,
@@ -40,6 +41,7 @@ export type NavItem = { key: ViewKey; label: string; Icon: NavIcon; superadminOn
 
 const NAV: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', Icon: Gauge },
+  { key: 'resumen', label: 'Resumen', Icon: FileText },
   { key: 'tenants', label: 'Tenants', Icon: Building2, superadminOnly: true },
   { key: 'adminusers', label: 'Usuarios', Icon: Users, superadminOnly: true },
   { key: 'devices', label: 'Dispositivos', Icon: MonitorSmartphone },
@@ -213,7 +215,7 @@ export function Sidebar({ active, onNavigate, onPrefetch, open, onClose, collaps
 }
 
 function navSort(a: ViewKey, b: ViewKey, settings?: Record<string, unknown> | null) {
-  const fixed: ViewKey[] = ['dashboard', 'tenants'];
+  const fixed: ViewKey[] = ['dashboard', 'resumen', 'tenants'];
   const fixedA = fixed.indexOf(a);
   const fixedB = fixed.indexOf(b);
   if (fixedA !== -1 || fixedB !== -1) {

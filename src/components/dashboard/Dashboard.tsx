@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import type { AgendaItem, Device, Movement, TaskItem, ViewKey } from '../../types';
 import { classifyDeviceType, matchesOperationalAlias, sortByOperationalAlias } from '../../utils/classifyDevice';
 import { getDeviceStateKey } from '../../utils/deviceState';
+import { Button } from '../layout/Button';
 import { StatCard } from '../layout/StatCard';
 import { DeviceTable } from '../devices/DeviceTable';
 import { NowPanel } from './NowPanel';
@@ -65,7 +66,7 @@ const FILTER_TITLES: Record<string, string> = {
   out: 'Dispositivos fuera de servicio'
 };
 
-export function Dashboard({ devices, counts, agenda, tasks, movements, operator, consultationMode = false, onNavigate, onOpenTask, onLoan, onReturn, onProfile, onEdit }: {
+export function Dashboard({ devices, counts, agenda, tasks, movements, operator, consultationMode = false, onNavigate, summaryTitle, onOpenSummary, onOpenTask, onLoan, onReturn, onProfile, onEdit }: {
   operator: string;
   consultationMode?: boolean;
   devices: Device[];
@@ -74,6 +75,8 @@ export function Dashboard({ devices, counts, agenda, tasks, movements, operator,
   tasks: TaskItem[];
   movements: Movement[];
   onNavigate: (view: ViewKey) => void;
+  summaryTitle: string;
+  onOpenSummary: () => void;
   onOpenTask?: (task: TaskItem) => void;
   onLoan: (device: Device) => void;
   onReturn: (device: Device) => Promise<unknown> | void;
@@ -109,6 +112,13 @@ export function Dashboard({ devices, counts, agenda, tasks, movements, operator,
 
   return (
     <section className="view active dashboard-page">
+      <div className="card rs-entry">
+        <div>
+          <h3>{summaryTitle}</h3>
+          <p>Préstamos, equipos más usados y actividad del año.</p>
+        </div>
+        <Button variant="primary" onClick={onOpenSummary}>Ver el resumen</Button>
+      </div>
       <div className="dashboard-stat-groups">
         <div className="stats-grid stats-main">
           <StatCard label="Total" value={counts.total || 0} large active={deviceFilter === 'all'} onClick={() => applyDeviceFilter('all')} />
